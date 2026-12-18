@@ -1,9 +1,7 @@
 // Game layer for Clinic Day Simulator: XP, ranks, badges and pop-ups.
 // Everything is saved on this device only, by student number. Nothing is sent anywhere.
-// Add ?game=off to the page link to turn the whole layer off.
 (function(){
 'use strict';
-var OFF=/(^|[?&])game=off(&|$)/.test(location.search);
 var KEY='clinicday1_game';
 var XP_STEP=10,XP_PERFECT=25,XP_SHIFT=50;
 var RANKS=[['Trainee',0],['Student MA',150],['Rooming Rookie',400],['Clinical MA',800],['Senior MA',1400],['Lead MA',2200],['Clinic Champion',3200]];
@@ -33,7 +31,7 @@ function badge(p,id,ev){if(p.badges[id])return;p.badges[id]=today();var b=BADGES
 function gain(p,amt,why,ev){amt=Math.round(amt);if(amt<=0)return;var before=rankOf(p.xp);p.xp+=amt;ev.push({t:'xp',amt:amt,why:why});var after=rankOf(p.xp);if(after.i>before.i)ev.push({t:'rank',name:after.name})}
 
 // Called when a task is finished and scored. R is the list of scored steps.
-function onTask(S,t,R){if(OFF||!S||S.demo||!t||!Array.isArray(R)||!R.length)return;var d=load(),p=player(d,S.n),ev=[];if(seen(p,gid(S)+':'+S.i))return;
+function onTask(S,t,R){if(!S||S.demo||!t||!Array.isArray(R)||!R.length)return;var d=load(),p=player(d,S.n),ev=[];if(seen(p,gid(S)+':'+S.i))return;
  var m=S.mode==='practice'?0.5:1,right=R.filter(function(x){return x.ok}).length,all=right===R.length;
  gain(p,right*XP_STEP*m,right+' of '+R.length+' steps right',ev);
  if(all)gain(p,XP_PERFECT*m,'every step right',ev);
@@ -44,7 +42,7 @@ function onTask(S,t,R){if(OFF||!S||S.demo||!t||!Array.isArray(R)||!R.length)retu
  store(d);show(ev);hud(S)}
 
 // Called when the shift report opens.
-function onEnd(S){if(OFF||!S||S.demo)return;var d=load(),p=player(d,S.n),ev=[];if(!seen(p,gid(S)+':end')){
+function onEnd(S){if(!S||S.demo)return;var d=load(),p=player(d,S.n),ev=[];if(!seen(p,gid(S)+':end')){
  var all=(S.res||[]).reduce(function(a,r){return a.concat(r||[])},[]);
  if(all.length){gain(p,XP_SHIFT*(S.mode==='practice'?0.5:1),'shift finished',ev);badge(p,'first',ev);if(all.every(function(x){return x.ok}))badge(p,'perfect',ev)}
  store(d);show(ev)}
@@ -57,7 +55,7 @@ function trophies(p){var r=rankOf(p.xp);
 
 // Rank and XP bar in the top bar.
 function hud(S){var bar=document.getElementById('bar');if(!bar)return;var h=document.getElementById('gHud');
- if(OFF||!S||S.demo){if(h)h.hidden=true;return}
+ if(!S||S.demo){if(h)h.hidden=true;return}
  if(!h){h=document.createElement('span');h.id='gHud';var out=document.getElementById('out');bar.insertBefore(h,out||null)}
  var p=player(load(),S.n),r=rankOf(p.xp),pct=r.to?Math.round((p.xp-r.from)/(r.to-r.from)*100):100,key=r.name+'|'+p.xp;
  h.hidden=false;if(h.dataset.k===key)return;h.dataset.k=key;
@@ -83,5 +81,5 @@ var css=document.createElement('style');css.textContent=
  '.gB b,.gB span,.gB i{display:block}.gB span{font-size:14px}.gB i{font-size:13px;font-style:normal;margin-top:4px}';
 document.head.appendChild(css);
 
-window.CDG={off:OFF,onTask:onTask,onEnd:onEnd,hud:hud,rankOf:rankOf,_load:load};
+window.CDG={onTask:onTask,onEnd:onEnd,hud:hud,rankOf:rankOf,_load:load};
 })();
