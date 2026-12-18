@@ -310,13 +310,13 @@ function stepList(t,q){const lbl=c=>esc(c[0]==='x'?q.x[+c.slice(1)][0]:stp(q,c))
  if(t.sub)return '<div><ol>'+t.done.map(c=>'<li>'+lbl(c)+'</li>').join('')+'</ol><button type="button" class="quiet" id="edst">Change these steps</button></div>';
  const n=t.done.length;
  return '<div><ol class="ord">'+t.done.map((c,i)=>'<li draggable="true" data-ix="'+i+'"><span class="grip" aria-hidden="true">&#10303;</span><span class="stxt">'+lbl(c)+'</span><span class="ob"><button type="button" class="quiet" data-up="'+i+'" aria-label="Move up"'+(i?'':' disabled')+'>&#8593;</button><button type="button" class="quiet" data-dn="'+i+'" aria-label="Move down"'+(i<n-1?'':' disabled')+'>&#8595;</button><button type="button" class="quiet" data-rm="'+i+'" aria-label="Take this step out">&#215;</button></span></li>').join('')+'</ol><button type="button" id="subst">Submit these steps</button></div>'}
-const RPTTO='kelyosius@gmail.com';const ERRS=[];
+let RPTAT=0;const RPTTO='kelyosius@gmail.com';const ERRS=[];
 window.addEventListener('error',e=>{ERRS.push((e.message||'error')+' @'+String(e.lineno||''));if(ERRS.length>6)ERRS.shift()});
 function rptText(){const d=$('rptx').value.trim(),t=(S&&S.tasks)?S.tasks[S.i]:null;
  return ['What went wrong: '+(d||'(not described)'),'','Student number: '+(S?S.n:'not signed in'),'Mode: '+(S?S.mode:'-')+'   Scenario set: '+(S?S.set:'-'),'Task: '+(t?(S.i+1)+' of '+S.tasks.length+' — '+t.title:'none open'),'Screen: '+(S?S.ui.tab:'-')+(S&&S.rev?' (review)':''),'Script errors: '+(ERRS.length?ERRS.join(' | '):'none'),'Reported: '+new Date().toLocaleString()].join(String.fromCharCode(10))}
 $('rptB').addEventListener('click',()=>{$('rpt').hidden=false;$('rptB').hidden=true;$('rpth').focus({preventScroll:true})});
 $('rptX').addEventListener('click',()=>{$('rpt').hidden=true;$('rptB').hidden=false});
-const RPTF='https://docs.google.com/forms/d/e/1FAIpQLSda7LuIptl_kL883btDJBU596jbqXIC5J7D9Jwebjl76609ug/viewform?usp=pp_url';function rptFormURL(){const t=(S&&S.tasks)?S.tasks[S.i]:null,d=$('rptx').value.trim();const where=(t?(S.i+1)+' of '+S.tasks.length+' '+t.title:'none open')+' | '+(S?S.ui.tab:'-')+(S&&S.rev?' (review)':'')+' | '+(S?S.mode+' '+S.set:'')+' | '+(ERRS.length?'script errors: '+ERRS.join(' ; '):'no script errors');return RPTF+'&entry.1449324794='+encodeURIComponent(S?S.n:'')+'&entry.1907294216='+encodeURIComponent(d||'(not described)')+'&entry.1163963976='+encodeURIComponent(where)}$('rptS').addEventListener('click',()=>{window.open(rptFormURL(),'_blank');$('rptS').textContent='Form opened in a new tab. Press Submit there.'});
+const RPTF='https://docs.google.com/forms/d/e/1FAIpQLSda7LuIptl_kL883btDJBU596jbqXIC5J7D9Jwebjl76609ug/viewform?usp=pp_url';function rptFormURL(){const t=(S&&S.tasks)?S.tasks[S.i]:null,d=$('rptx').value.trim();const where=(t?(S.i+1)+' of '+S.tasks.length+' '+t.title:'none open')+' | '+(S?S.ui.tab:'-')+(S&&S.rev?' (review)':'')+' | '+(S?S.mode+' '+S.set:'')+' | '+(ERRS.length?'script errors: '+ERRS.join(' ; '):'no script errors');return RPTF+'&entry.1449324794='+encodeURIComponent(S?S.n:'')+'&entry.1907294216='+encodeURIComponent(d||'(not described)')+'&entry.1163963976='+encodeURIComponent(where)}$('rptS').addEventListener('click',()=>{RPTAT=Date.now();window.open(rptFormURL(),'_blank');$('rptS').textContent='Form opened in a new tab. Press Submit there.'});
 $('rptC').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(rptText());$('rptC').textContent='Copied'}catch(_){$('rptC').textContent='Select the text and copy it'}});
 let dgi=null;const dgc=()=>document.querySelectorAll('#pane li[data-ix]').forEach(x=>x.classList.remove('over','dragging'));
 $('pane').addEventListener('dragstart',e=>{const li=e.target.closest&&e.target.closest('li[data-ix]');if(!li)return;dgi=+li.dataset.ix;li.classList.add('dragging');if(e.dataTransfer){e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(dgi))}catch(_){}}});
@@ -422,7 +422,7 @@ let arm=0;$('fin').addEventListener('click',()=>{{const t=T(),x=t.pad||{};if(!t.
 $('nx').addEventListener('click',()=>{if(S.i+1<S.tasks.length){S.i++;S.ui={tab:'charts',chart:0,day:4,slot:0,apt:0,q:''};task();save()}else end()});
 $('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(codes().map(x=>x[1]).join('\n'));$('copy').textContent='Copied'}catch(e){$('copy').textContent='Copy did not work. Write it by hand.'}});
 $('again').addEventListener('click',()=>{if(!arm){arm=1;$('again').textContent='Sure? Tap again to erase this report';return}arm=0;$('again').textContent='Clear this shift and start over';$('copy').textContent='Copy code';S=null;try{localStorage.removeItem(KEY)}catch(e){}$('num').value='';view('vStart');scrollTo(0,0)});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopT();if(S&&!S.demo&&!S.end&&document.hidden){S.away++;save()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&Date.now()-RPTAT<2000)return;if(document.hidden)stopT();if(S&&!S.demo&&!S.end&&document.hidden){S.away++;save()}});
 // Tour: runs on sample shifts that are thrown away at the end.
 let TA,TB,ti=0;const goA=tab=>{if(S!==TA){S=TA;task()}S.ui.tab=tab;S.ui.chart=tab==='charts'?T().pid:0;msg('');pane()},goB=()=>{if(S!==TB){S=TB;task()}S.ui.tab='exam';T().idv=true;pane()};
 const TOUR=[
@@ -446,7 +446,7 @@ $('tnx').addEventListener('click',()=>ti<TOUR.length-1?tour(ti+1):tourEnd());$('
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tour').hidden)tourEnd()});addEventListener('resize',place);
 let last=Date.now();setInterval(()=>{const now=Date.now();if(S&&!S.end){S.t+=Math.min(5,(now-last)/1000);bar();if(Math.round(S.t)%5===0)save()}last=now},1000);
 art('sceneA',[1,0,0,1],'patient',0);view('vStart');
-const start=d=>{let s=d&&d.S;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(s&&s.n&&s.db&&s.tasks){S=s;show()}};
+const start=d=>{let s=d&&d.S;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(s&&s.n&&s.db&&s.tasks){S=s;try{if(!Array.isArray(s.tasks)||!s.tasks.length||typeof s.i!=='number'||!s.ui||!s.db)throw 0;show()}catch(e){S=null;try{localStorage.removeItem(KEY)}catch(_){}view('vStart')}}};
 const h=window.claude?.hot;h?.snapshot(()=>({S:S&&S.demo?null:S}));h?.ready?h.ready(start):start(h?.data??{});
 window.__d={SK,CQ,stp,codes,off,get S(){return S},build,free,CHECK,ASK};
 }
