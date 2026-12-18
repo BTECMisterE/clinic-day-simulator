@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each anonymous user reads and writes only their own records.
+    match /students/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+    // Class summaries are readable only by the teacher account (custom claim set outside this repo).
+    match /classes/{classId}/summary/{doc} {
+      allow read: if request.auth != null && request.auth.token.teacher == true;
+      allow write: if false;
+    }
+  }
+}
