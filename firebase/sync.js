@@ -24,7 +24,8 @@
       })
       .then(function () { return true; });
   }
-  ready = init();
+  // If the SDK can't load (offline, blocked), stay local instead of failing.
+  ready = init().catch(function () { return false; });
   window.SimSync = {
     enabled: !!cfg,
     ready: ready,
