@@ -438,7 +438,7 @@ function review(){S.rev=true;const R=S.res[S.i],ok=R.filter(x=>x.ok).length;view
 const ref=g=>g[0]==='L'?'Hartman '+LO[+g.slice(1)][1]:g==='B0'?'Hartman pp. 175–179':g[0]==='C'?'Hartman Chapter '+CQ[+g.slice(1)][0]:'Hartman Chapter '+(SK[+g.slice(1)]?.c||13);
 const label=g=>{const n=+g.slice(1);return g==='B0'?'Blood pressure practice':g[0]==='L'?'Chapter 7: '+LO[n][0]:g[0]==='C'?`Chapter ${CQ[n][0]}: ${CQ[n][1]}`:n===28?'Patient intake':n===29?'Full set of vital signs':SK[n].n};
 const tally=()=>{const m={};S.res.flat().forEach(x=>{const q=m[x.g]=m[x.g]||{n:0,ok:0,cr:0};q.n++;if(x.ok)q.ok++;else if(x.cr)q.cr=1});return m},pass=x=>x.ok/x.n>=.8&&!x.cr;
-// Each code is 16 characters. Page: 31 front desk, 30 front desk practice, 27 to 29 skills, 25 chapter questions.
+// Each code is 16 characters. Page: 31 front desk, 30 front desk practice, 27 to 29 and 32 skills, 25, 26 and 33 chapter questions.
 const AB='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function codes(){const m=tally(),pr=S.mode==='practice',pg={};for(const g in m){const n=+g.slice(1);let q;if(g==='B0')continue;if(g[0]==='L')q=[pr?30:31,n];else if(pr)continue;else q=g[0]==='C'?(n<10?[25,n]:n<20?[26,n-10]:[33,n-20]):SPAGE(n);(pg[q[0]]=pg[q[0]]||Array(10).fill(0))[q[1]]=pass(m[g])?2:5}
  const nmz={31:'Front desk',30:'Front desk practice',27:'Skills 1 to 10',28:'Skills 11 to 20',29:'Skills 21 to 30',32:'Skills 31 to 40',25:'Chapter questions',26:'Chapter questions, more',33:'Chapter questions, last'};
