@@ -1,14 +1,122 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
     // Each anonymous user reads and writes only their own records.
     match /students/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && me() == uid;
     }
     // Class summaries are readable only by the teacher account (custom claim set outside this repo).
     match /classes/{classId}/summary/{doc} {
-      allow read: if request.auth != null && request.auth.token.teacher == true;
+      allow read: if signedIn() && request.auth.token.teacher == true;
       allow write: if false;
+    }
+
+    // ---------- Live clinic ----------
+    // config/teacher holds { pin: "..." }. Ken sets it in the Firebase console.
+    // Nobody can read or change it from the app.
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+
+    // A browser becomes a teacher by typing the right PIN once.
+    // The PIN is checked here and never readable by students.
+    match /teachers/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['pin', 'at'])
+        && request.resource.data.pin == get(/databases/$(database)/documents/config/teacher).data.pin;
+      allow update, delete: if false;
+    }
+
+    function isTeacher() {
+      return signedIn() && exists(/databases/$(database)/documents/teachers/$(me()));
+    }
+
+    match /clinics/{code} {
+      function clinic() { return get(/databases/$(database)/documents/clinics/$(code)).data; }
+      function ownsClinic() { return isTeacher() && clinic().teacherUid == me(); }
+      function memberPath() { return /databases/$(database)/documents/clinics/$(code)/members/$(me()); }
+      function isMember() { return signedIn() && exists(memberPath()); }
+      function myRole() { return get(memberPath()).data.role; }
+
+      allow read: if isMember() || ownsClinic();
+      // Lets a teacher check that a new code is free. Reveals nothing about real clinics.
+      allow get: if signedIn() && resource == null;
+      allow create: if isTeacher() && request.resource.data.teacherUid == me()
+        && code.matches('^[A-Z0-9]{4,8}$');
+      allow update, delete: if ownsClinic();
+
+      // Students join by writing their own member document.
+      match /members/{uid} {
+        allow read: if isMember() || ownsClinic();
+        allow create, update: if signedIn() && me() == uid
+          && exists(/databases/$(database)/documents/clinics/$(code))
+          && clinic().open == true
+          && request.resource.data.keys().hasOnly(['num', 'role', 'at'])
+          && request.resource.data.num is string && request.resource.data.num.size() <= 12
+          && request.resource.data.role in ['frontdesk', 'rooming', 'orders', 'checkout', 'any'];
+        allow delete: if (signedIn() && me() == uid) || ownsClinic();
+      }
+
+      // One document per patient visit.
+      // stage: scheduled > arrived > roomed > orders > checkout > done
+      match /visits/{vid} {
+        // Which section each stage fills in, the stage that follows, and the student role that works it.
+        function sectionFor(stage) {
+          return {'scheduled': 'checkin', 'arrived': 'rooming', 'orders': 'orderwork', 'checkout': 'checkout'}[stage];
+        }
+        function nextOf(stage) {
+          return {'scheduled': 'arrived', 'arrived': 'roomed', 'orders': 'checkout', 'checkout': 'done'}[stage];
+        }
+        function roleFor(stage) {
+          return {'scheduled': 'frontdesk', 'arrived': 'rooming', 'orders': 'orders', 'checkout': 'checkout'}[stage];
+        }
+        // The provider stage ('roomed') is teacher only, so it is not in these maps.
+        function studentStage(stage) { return stage in ['scheduled', 'arrived', 'orders', 'checkout']; }
+        function roleOk(stage) { return myRole() == 'any' || myRole() == roleFor(stage); }
+        function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+        allow read: if isMember() || ownsClinic();
+        allow create, delete: if ownsClinic();
+
+        // The teacher can do anything: write the provider section, move a chart back, release a hold.
+        allow update: if ownsClinic();
+
+        // Take a waiting chart.
+        allow update: if isMember()
+          && studentStage(resource.data.stage) && roleOk(resource.data.stage)
+          && resource.data.heldBy == null
+          && changed().hasOnly(['heldBy', 'heldNum'])
+          && request.resource.data.heldBy == me()
+          && request.resource.data.heldNum == get(memberPath()).data.num;
+
+        // Give a chart back without finishing.
+        allow update: if isMember()
+          && resource.data.heldBy == me()
+          && changed().hasOnly(['heldBy', 'heldNum'])
+          && request.resource.data.heldBy == null
+          && request.resource.data.heldNum == null;
+
+        // Save work on this stage's section while holding the chart.
+        allow update: if isMember()
+          && studentStage(resource.data.stage)
+          && resource.data.heldBy == me()
+          && changed().hasOnly([sectionFor(resource.data.stage), 'updatedAt'])
+          && request.resource.data[sectionFor(resource.data.stage)].by == me();
+
+        // Hand the chart on to the next stage. Forward one stage only.
+        allow update: if isMember()
+          && studentStage(resource.data.stage)
+          && resource.data.heldBy == me()
+          && changed().hasOnly([sectionFor(resource.data.stage), 'stage', 'stageAt', 'heldBy', 'heldNum', 'updatedAt'])
+          && request.resource.data.stage == nextOf(resource.data.stage)
+          && request.resource.data.heldBy == null
+          && request.resource.data.heldNum == null
+          && request.resource.data[sectionFor(resource.data.stage)].by == me();
+      }
     }
   }
 }

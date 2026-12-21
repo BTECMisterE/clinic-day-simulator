@@ -19,3 +19,28 @@ The simulator works fully offline by default. Saving to Firebase is off until yo
 
 ## Delete my data
 `SimSync.deleteMyData()` removes the saved record and the anonymous account.
+
+## Live clinic (live/)
+The live clinic lets the whole class run one clinic together. The teacher opens it and gets a code, students join with the code and their student number, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
+
+### One-time setup (project owner, about 10 minutes)
+1. Firebase console > Authentication > Sign-in method: turn on **Anonymous**.
+2. Authentication > Settings > Authorized domains: add `btecmistere.github.io`.
+3. Firestore Database > Rules: paste all of `firebase/firestore.rules` and press **Publish**.
+4. Set your teacher PIN: Firestore Database > Data > Start collection `config`, document ID `teacher`, field `pin` (string) = a PIN only you know. Students can never read it.
+5. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start.
+6. On a school Chromebook, open `firebase/test.html` on the live site. It should say Connected.
+
+### What is stored
+- `clinics/{code}`: the teacher's anonymous ID, open or closed, and when it expires.
+- `clinics/{code}/members/{uid}`: student number and current job.
+- `clinics/{code}/visits/{id}`: one fictional patient visit with a section per stage, and each student's score for their stage.
+- `teachers/{uid}`: marks a browser that typed the right PIN.
+
+### Rules in short
+- Only members of a clinic (and its teacher) can read it.
+- A student can take a free chart only at a stage that matches their job, write only that stage's section while holding it, and move it forward one stage only.
+- The Dr. Patel stage, creating patients, and moving charts back are teacher only.
+
+### Tests
+`firebase/tests/rules.test.mjs` runs against the Firestore emulator (`npm i firebase-tools @firebase/rules-unit-testing firebase`, then `npx firebase emulators:exec --only firestore "node --test firebase/tests/rules.test.mjs"`). `firebase/tests/live-flow.js` is a Playwright run of one full visit with a teacher and four students against the emulators.
