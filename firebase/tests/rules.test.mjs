@@ -14,7 +14,8 @@ beforeEach(async () => {
     const d = c.firestore();
     await setDoc(doc(d, 'teacherEmails/teach@school.org'), { at: 1 });
     await setDoc(doc(d, 'teacherEmails/t2@school.org'), { at: 1 });
-    await setDoc(doc(d, 'config/school'), { domains: ['students.school.org', 'school.org'] });
+    await setDoc(doc(d, 'schoolDomains/students.school.org'), { at: 1 });
+    await setDoc(doc(d, 'schoolDomains/school.org'), { at: 1 });
   });
 });
 // A student signed in with a school Google account.

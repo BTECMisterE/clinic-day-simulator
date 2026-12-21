@@ -27,7 +27,7 @@ The live clinic lets the whole class run one clinic together. The teacher opens 
 1. Firebase console > Authentication > Sign-in method: turn on **Google** (students and teachers) and **Anonymous** (used by the main simulator).
 2. Authentication > Settings > Authorized domains: add `btecmistere.github.io`.
 3. Firestore Database > Rules: paste all of `firebase/firestore.rules` and press **Publish**.
-4. Set the school email domains: Firestore Database > Data > collection `config`, document `school`, field `domains` (array of strings), for Bristol Tech: `cttech.org`. Only Google accounts from these domains can join a clinic as students.
+4. Set the school email domain: Firestore Database > Data > Start collection `schoolDomains`, document ID = the domain (for Bristol Tech: `cttech.org`), one field `at` (number) = 1. Add another document for each extra domain. Only Google accounts from these domains can join a clinic as students.
 5. Add yourself as a teacher: Firestore Database > Data > Start collection `teacherEmails`, document ID = your Google email in lower case, one field `at` (number) = 1. After that, any teacher can add other teachers from the live clinic start page (Add another teacher).
 6. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start. Skip this if teachers want to come back to old clinics.
 7. On a school Chromebook, open `firebase/test.html` on the live site. It should say Connected.

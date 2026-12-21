@@ -29,12 +29,15 @@ service cloud.firestore {
         && myEmail() is string
         && exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower()));
     }
-    // Students sign in with Google too. Only accounts from the school's email domains
-    // (config/school.domains, set in the Firebase console) can join a clinic.
+    // Students sign in with Google too. Only accounts from a school email domain
+    // (a document in schoolDomains whose ID is the domain, like cttech.org) can join a clinic.
     function isStudent() {
       return signedIn() && request.auth.token.email_verified == true
         && myEmail() is string
-        && myEmail().lower().split('@')[1] in get(/databases/$(database)/documents/config/school).data.domains;
+        && exists(/databases/$(database)/documents/schoolDomains/$(myEmail().lower().split('@')[1]));
+    }
+    match /schoolDomains/{d} {
+      allow read, write: if false;
     }
     match /teacherEmails/{email} {
       allow get: if signedIn() && myEmail() is string && myEmail().lower() == email;
