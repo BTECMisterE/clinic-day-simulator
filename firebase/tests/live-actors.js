@@ -24,8 +24,11 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   console.log('fd panel:', (await FD.textContent('#panel')).slice(0, 260));
   await FD.waitForTimeout(2000); console.log('sr1 feed:', (await S1.textContent('#actor')).slice(0, 300));
   await S1.screenshot({ path: '/tmp/actor.png', fullPage: true });
-  await FD.fill('#f_first', 'Maya'); await FD.fill('#f_last', 'Ortiz'); await FD.fill('#f_dob', '04/12/2001'); await FD.fill('#f_phone', '860-555-0142'); await FD.fill('#f_addr', '72 Maple Ave, Bristol, CT'); await FD.selectOption('#f_plan', 'Harbor Health PPO'); await FD.fill('#f_member', 'HHP448210'); await FD.fill('#f_copay', '25'); await FD.check('[data-f=scan]'); await FD.check('[data-f=consent]');
+  await FD.fill('#f_phone', '860-555-0142'); await FD.fill('#f_addr', '72 Maple Ave, Bristol, CT'); await FD.selectOption('#f_plan', 'Harbor Health PPO'); await FD.fill('#f_member', 'HHP448210'); await FD.fill('#f_copay', '25'); await FD.check('[data-f=scan]'); await FD.check('[data-f=consent]');
   await FD.click('#hand'); await FD.waitForTimeout(1200); console.log('fd:', await FD.textContent('#msg'));
   console.log('teacher board:', (await T.textContent('#board')).slice(0, 200)); console.log('sr1 now:', (await S1.textContent('#actor')).slice(0, 120));
+  await S2.click('#ready'); await S2.waitForTimeout(500); await T.click('#next'); await T.waitForTimeout(800); console.log('teacher 2:', await T.textContent('#msg'));
+  await FD.waitForSelector('[data-act=take]'); await FD.click('[data-act=take]'); await FD.waitForSelector('#wf');
+  console.log('fd2 form intro:', (await FD.textContent('#wf')).slice(0, 120)); console.log('fd2 on file:', (await FD.textContent('#panel')).slice(0, 200));
   console.log('ERRORS', errs); await b.close();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

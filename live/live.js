@@ -197,7 +197,7 @@
       if (held) btn += '<button type="button" class="quiet" data-act="release" data-id="' + v.id + '">Free this chart</button>';
     } else if (mine) btn = '<button type="button" data-act="work" data-id="' + v.id + '">Keep working</button>';
     else if (!held && roleOk(v.stage)) btn = '<button type="button" data-act="take" data-id="' + v.id + '">Take this patient</button>';
-    return '<article class="pc' + (slow ? ' slow' : '') + (mine ? ' mine' : '') + '"><b>' + esc(nameOf(v)) + '</b><span class="small">Born ' + esc(v.chart && v.chart.dob || '-') + (v.caseId === 'blank' ? ' · role play' : '') + (v.actorUid ? ' · live patient' : '') + '</span>' +
+    return '<article class="pc' + (slow ? ' slow' : '') + (mine ? ' mine' : '') + '"><b>' + esc(nameOf(v)) + '</b><span class="small">Born ' + esc(v.chart && v.chart.dob || '-') + (v.caseId === 'blank' ? ' · role play' : '') + (v.actorUid ? ' · live patient, ' + (v.newPt ? 'new' : 'established') : '') + '</span>' +
       '<span class="small">' + (v.stage === 'done' ? 'Visit closed' : m + ' min here') + (held ? ' · with student ' + esc(v.heldNum) : '') + '</span>' + (btn ? '<div class="row">' + btn + '</div>' : '') + '</article>';
   }
   function act(a, id) {
@@ -285,7 +285,7 @@
     scheduled: function (c, v) {
       var card = c.now.plan === 'Self-pay' ? 'No insurance card. Paying today.' : '<b>Insurance card</b><br>' + esc(c.now.plan) + '<br>Member ID ' + esc(c.now.member) + '<br>Office visit copay $' + L.PLANS[c.now.plan].copay;
       return [['id', 'Ask for name and date of birth', esc(c.chart.first + ' ' + c.chart.last) + ', born ' + esc(c.chart.dob) + '.'],
-        (v && v.actorUid) ? ['chg', 'Ask for phone number and home address', 'Phone ' + esc(c.now.phone) + '. Address ' + esc(c.now.addr) + '.'] : ['chg', 'Ask if their address, phone or insurance changed', '“' + esc(c.now.changeSay) + '”'],
+        (v && v.actorUid && v.newPt) ? ['chg', 'Ask for phone number and home address', 'Phone ' + esc(c.now.phone) + '. Address ' + esc(c.now.addr) + '.'] : ['chg', 'Ask if their address, phone or insurance changed', '“' + esc(c.now.changeSay) + '”'],
         ['card', 'Ask for photo ID and insurance card', 'The patient hands you a photo ID.<br>' + card]];
     },
     arrived: function (c) {
@@ -311,7 +311,7 @@
   function summaryHtml(v, full) {
     var out = '', ci = v.checkin, ro = v.rooming, pr = v.provider, ow = v.orderwork, co = v.checkout;
     var ch = v.chart || {};
-    out += '<dl class="sum"><dt>On file</dt><dd>' + (ch.plan ? esc([ch.phone, ch.addr, ch.plan + (ch.member ? ' ' + ch.member : '')].filter(Boolean).join(' · ')) : 'Nothing yet. New chart.') + '</dd>';
+    out += '<dl class="sum"><dt>On file</dt><dd>' + (ch.plan ? esc([ch.phone, ch.addr, ch.plan + (ch.member ? ' ' + ch.member : '')].filter(Boolean).join(' · ')) : 'New patient: name and date of birth only.') + '</dd>';
     if (ci) out += '<dt>Check-in' + by(ci) + '</dt><dd>' + esc([ci.first ? ci.first + ' ' + (ci.last || '') + ', born ' + (ci.dob || '?') : '', ci.phone, ci.addr, ci.plan + ' ' + (ci.member || ''), ci.copay !== undefined && ci.copay !== '' ? 'Paid $' + ci.copay : ''].filter(Boolean).join(' · ')) + '</dd>';
     if (ro) out += '<dt>Rooming' + by(ro) + '</dt><dd>' + esc(ro.cc || '') + '<br>Allergies: ' + esc(ro.allergy || '-') + ' · Meds: ' + esc(ro.meds || '-') + '<br>T ' + esc(ro.temp || '-') + ' · P ' + esc(ro.pulse || '-') + ' · R ' + esc(ro.resp || '-') + ' · BP ' + esc((ro.sys || '-') + '/' + (ro.dia || '-')) + ' · SpO2 ' + esc(ro.spo2 || '-') + ' · Wt ' + esc(ro.wt || '-') + ' · Pain ' + esc(ro.pain || '-') + (ro.flags && ro.flags.length ? '<br><b class="flag">Flagged for Dr. Patel: ' + esc(ro.flags.join(', ')) + '</b>' : '') + '</dd>';
     if (pr) out += '<dt>Dr. Patel</dt><dd>' + esc(dxName(pr.dx)) + (full || st.teacher ? ' (' + esc(pr.dx || '') + ')' : '') + '<br>' + esc(pr.note || '') + '<br>Orders: ' + esc(((pr.orders || []).map(function (k) { return L.ORDERS[k].name; }).join(', ')) || 'none in office') + '<br>Referral: ' + esc(pr.referral || 'None') + ' · Follow-up: ' + esc(pr.follow || '-') + '</dd>';
@@ -372,10 +372,9 @@
   var FORMS = {};
   FORMS.scheduled = {
     html: function (v) {
-      var live = !!v.actorUid;
+      var live = !!(v.actorUid && v.newPt);
       if (!live && !st.draft.phone && !st.draft.addr && !st.draft.plan) { var c = v.chart || {}; st.draft.phone = c.phone; st.draft.addr = c.addr; st.draft.plan = c.plan; st.draft.member = c.member; }
-      return '<form class="card" id="wf"><h2>Check in</h2><p class="small">' + (live ? 'This chart is empty. Ask the patient for everything and type it in. Spell names exactly.' : 'The chart shows what the office has on file. Ask the patient, then fix anything that changed.') + '</p>' +
-        (live ? '<div class="grid">' + field('first', 'First name') + field('last', 'Last name') + field('dob', 'Date of birth (MM/DD/YYYY)') + '</div>' : '') +
+      return '<form class="card" id="wf"><h2>Check in</h2><p class="small">' + (live ? 'New patient. The office only has the name and date of birth from when they booked. Ask for everything else and type it in.' : 'The chart shows what the office has on file. Ask the patient, then fix anything that changed.') + '</p>' +
         field('phone', 'Phone') + field('addr', 'Address') + select('plan', 'Insurance plan', Object.keys(L.PLANS)) + field('member', 'Member ID') +
         field('copay', 'Copay collected today ($)', 'inputmode="decimal"') + select('payby', 'Paid by', ['Card', 'Cash', 'Check', 'Nothing due']) +
         box('scan', 'Scanned the photo ID and both sides of the insurance card') + box('consent', 'Patient signed the privacy notice and consent to treat') +
@@ -388,8 +387,7 @@
         if (c) {
           var n = c.now, cop = L.PLANS[n.plan].copay;
           items = [[asked('id'), 'Checked two identifiers: name and date of birth'],
-            [asked('chg'), v.actorUid ? 'Asked for the phone number and address' : 'Asked if the address, phone or insurance had changed']];
-          if (v.actorUid) items.push([low(d.first) === low(c.chart.first) && low(d.last) === low(c.chart.last), 'Name spelled exactly: ' + c.chart.first + ' ' + c.chart.last], [dig(d.dob) === dig(c.chart.dob), 'Date of birth: ' + c.chart.dob]);
+            [asked('chg'), (v.actorUid && v.newPt) ? 'Asked for the phone number and address' : 'Asked if the address, phone or insurance had changed']];
           items = items.concat([
             [dig(d.phone) === dig(n.phone), 'Phone is current: ' + n.phone],
             [low(d.addr).indexOf(low(n.addr.split(',')[0])) === 0, 'Address is current: ' + n.addr],
@@ -530,10 +528,9 @@
   // Says what to do next without giving the answer. Each use is counted and shown to the teacher.
   function blank(k) { return st.draft[k] === undefined || String(st.draft[k]).trim() === ''; }
   function nextStep(v, stage) {
-    var live = !!v.actorUid, d = st.draft, steps = [];
+    var live = !!(v.actorUid && v.newPt), d = st.draft, steps = [];
     if (stage === 'scheduled') steps = [
       [!asked('id'), 'Greet the patient and check two identifiers: ask for their full name and date of birth.'],
-      [live && (blank('first') || blank('last') || blank('dob')), 'Type the name and date of birth exactly as the patient says them. Ask them to spell the name.'],
       [!asked('chg'), live ? 'Ask for their phone number and home address.' : 'Ask if their address, phone number or insurance has changed since the last visit.'],
       [blank('phone') || blank('addr'), 'Make sure the phone and address in the chart are current.'],
       [!asked('card'), 'Ask for a photo ID and the insurance card.'],
@@ -603,9 +600,15 @@
   function readyPersonas() { return Object.values(st.personas || {}).filter(function (p) { return p.ready && !p.sent && p.claimedBy; }).sort(function (a, b) { return (a.readyAt || 0) - (b.readyAt || 0); }); }
   function sendActor(p) {
     var now = Date.now();
-    var doc = { n: 0, caseId: 'custom', personaId: p.id, persona: p.persona, chart: {}, actorUid: p.claimedBy, actorNum: p.claimedNum, stage: 'scheduled', stageAt: now, createdAt: now, heldBy: null, heldNum: null, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5) };
+    // Half the live patients come as new patients, half as established patients, alternating.
+    var sentBefore = Object.values(st.visits).filter(function (x) { return x.actorUid; }).length, isNew = sentBefore % 2 === 1;
+    var persona = JSON.parse(JSON.stringify(p.persona)), em = (persona.plan || {}).em || '', lvl = em.slice(-1);
+    if (persona.plan && /^992[01]\d$/.test(em)) persona.plan.em = (isNew ? '9920' : '9921') + lvl;
+    persona.isNew = isNew;
+    var ch = persona.chart, chart = isNew ? { first: ch.first, last: ch.last, dob: ch.dob } : ch;
+    var doc = { n: 0, caseId: 'custom', personaId: p.id, persona: persona, newPt: isNew, chart: chart, actorUid: p.claimedBy, actorNum: p.claimedNum, stage: 'scheduled', stageAt: now, createdAt: now, heldBy: null, heldNum: null, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5) };
     return clinicRef().collection('visits').add(doc).then(function () { return clinicRef().collection('personas').doc(p.id).update({ sent: true, ready: false }); })
-      .then(function () { setMsg(personaName(p) + ' (student ' + p.claimedNum + ') is at the front desk.'); }, function (e) { setMsg('Could not send the patient: ' + errText(e), 1); });
+      .then(function () { setMsg(personaName(p) + ' (student ' + p.claimedNum + ') is at the front desk as ' + (isNew ? 'a new' : 'an established') + ' patient.'); }, function (e) { setMsg('Could not send the patient: ' + errText(e), 1); });
   }
   function renderActorsPanel() {
     var el = $('actors'); if (!el) return;
