@@ -150,3 +150,10 @@ test('seniors cannot work charts', async () => {
   await assertFails(updateDoc(doc(db('sr'), V), { heldBy: 'sr', heldNum: '201' }));
   await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM/visits/v9'), { stage: 'scheduled', heldBy: null }));
 });
+test('the senior playing a patient can only mark what they heard', async () => {
+  const t = await setup(); await updateDoc(doc(t, V), { actorUid: 'sr' });
+  await join('sr', 'patient', '201'); await join('sr2', 'patient', '202');
+  await assertSucceeds(updateDoc(doc(db('sr'), V), { heard: { scheduled: ['id'] } }));
+  await assertFails(updateDoc(doc(db('sr'), V), { stage: 'arrived' }));
+  await assertFails(updateDoc(doc(db('sr2'), V), { heard: { scheduled: ['id', 'chg'] } }));
+});

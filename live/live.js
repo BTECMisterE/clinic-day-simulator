@@ -30,7 +30,7 @@
   function low(s) { return String(s == null ? '' : s).toLowerCase().trim(); }
   function dig(s) { return String(s == null ? '' : s).replace(/\D/g, ''); }
   function caseOf(v) { if (v.persona) return hydrate(v.persona); return L.CASES.find(function (c) { return c.id === v.caseId; }) || null; }
-  function nameOf(v) { return ((v.chart && (v.chart.first + ' ' + v.chart.last)) || 'Patient').trim(); }
+  function nameOf(v) { var ci = v.checkin || {}; if (v.actorUid && (ci.first || ci.last) && v.stage !== 'scheduled') return ((ci.first || '') + ' ' + (ci.last || '')).trim(); return ((v.chart && v.chart.first !== undefined && (v.chart.first + ' ' + v.chart.last)) || (v.actorUid ? 'New patient (actor ' + (v.actorNum || '') + ')' : 'Patient')).trim(); }
   function stageLabel(k) { var s = STAGES.find(function (x) { return x[0] === k; }); return s ? s[1] : k; }
   function mins(t) { return Math.max(0, Math.floor((Date.now() - (t || Date.now())) / 60000)); }
   function seeded(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); h ^= h >>> 16; return (h >>> 0) / 4294967296; }; }
@@ -269,8 +269,8 @@
     if (!c) { h += '<p class="small">Role-play patient. Ask your classmate or teacher, who is playing the patient, for the answers.</p>'; }
     else if (!st.readOnly) {
       var asks = (PANEL[stage] || function () { return []; })(c, v);
-      if (v.actorUid) h += '<p class="small">A senior is playing this patient. Click what you ask, then ask it out loud and listen for the answer. Equipment readings show here.</p>';
-      h += asks.map(function (a) { var on = (d.asked || []).indexOf(a[0]) >= 0, said = v.actorUid && VERBAL.indexOf(a[0]) >= 0 ? '<i>Ask the patient out loud and listen.</i>' : a[2]; return '<div class="ask"><button type="button" class="quiet" data-ask="' + a[0] + '">' + esc(a[1]) + '</button>' + (on ? '<p class="say">' + said + '</p>' : '') + '</div>'; }).join('');
+      if (v.actorUid) h += '<p class="small">A classmate is playing this patient. Ask and measure everything out loud. The patient gives you every answer and reading. Write it in the chart yourself.</p>';
+      else h += asks.map(function (a) { var on = (d.asked || []).indexOf(a[0]) >= 0, said = v.actorUid ? '<i>Ask the patient out loud and listen.</i>' : a[2]; return '<div class="ask"><button type="button" class="quiet" data-ask="' + a[0] + '">' + esc(a[1]) + '</button>' + (on ? '<p class="say">' + said + '</p>' : '') + '</div>'; }).join('');
     }
     h += '<h3>Chart so far</h3>' + summaryHtml(v, false);
     el.innerHTML = h;
@@ -279,10 +279,10 @@
 
   // What the patient (or the test kit) says at each stage.
   var PANEL = {
-    scheduled: function (c) {
+    scheduled: function (c, v) {
       var card = c.now.plan === 'Self-pay' ? 'No insurance card. Paying today.' : '<b>Insurance card</b><br>' + esc(c.now.plan) + '<br>Member ID ' + esc(c.now.member) + '<br>Office visit copay $' + L.PLANS[c.now.plan].copay;
       return [['id', 'Ask for name and date of birth', esc(c.chart.first + ' ' + c.chart.last) + ', born ' + esc(c.chart.dob) + '.'],
-        ['chg', 'Ask if their address, phone or insurance changed', '“' + esc(c.now.changeSay) + '”'],
+        (v && v.actorUid) ? ['chg', 'Ask for phone number and home address', 'Phone ' + esc(c.now.phone) + '. Address ' + esc(c.now.addr) + '.'] : ['chg', 'Ask if their address, phone or insurance changed', '“' + esc(c.now.changeSay) + '”'],
         ['card', 'Ask for photo ID and insurance card', 'The patient hands you a photo ID.<br>' + card]];
     },
     arrived: function (c) {
@@ -308,8 +308,8 @@
   function summaryHtml(v, full) {
     var out = '', ci = v.checkin, ro = v.rooming, pr = v.provider, ow = v.orderwork, co = v.checkout;
     var ch = v.chart || {};
-    out += '<dl class="sum"><dt>On file</dt><dd>' + esc([ch.phone, ch.addr, ch.plan + (ch.member ? ' ' + ch.member : '')].filter(Boolean).join(' · ')) + '</dd>';
-    if (ci) out += '<dt>Check-in' + by(ci) + '</dt><dd>' + esc([ci.phone, ci.addr, ci.plan + ' ' + (ci.member || ''), ci.copay !== undefined && ci.copay !== '' ? 'Paid $' + ci.copay : ''].filter(Boolean).join(' · ')) + '</dd>';
+    out += '<dl class="sum"><dt>On file</dt><dd>' + (ch.plan ? esc([ch.phone, ch.addr, ch.plan + (ch.member ? ' ' + ch.member : '')].filter(Boolean).join(' · ')) : 'Nothing yet. New chart.') + '</dd>';
+    if (ci) out += '<dt>Check-in' + by(ci) + '</dt><dd>' + esc([ci.first ? ci.first + ' ' + (ci.last || '') + ', born ' + (ci.dob || '?') : '', ci.phone, ci.addr, ci.plan + ' ' + (ci.member || ''), ci.copay !== undefined && ci.copay !== '' ? 'Paid $' + ci.copay : ''].filter(Boolean).join(' · ')) + '</dd>';
     if (ro) out += '<dt>Rooming' + by(ro) + '</dt><dd>' + esc(ro.cc || '') + '<br>Allergies: ' + esc(ro.allergy || '-') + ' · Meds: ' + esc(ro.meds || '-') + '<br>T ' + esc(ro.temp || '-') + ' · P ' + esc(ro.pulse || '-') + ' · R ' + esc(ro.resp || '-') + ' · BP ' + esc((ro.sys || '-') + '/' + (ro.dia || '-')) + ' · SpO2 ' + esc(ro.spo2 || '-') + ' · Wt ' + esc(ro.wt || '-') + ' · Pain ' + esc(ro.pain || '-') + (ro.flags && ro.flags.length ? '<br><b class="flag">Flagged for Dr. Patel: ' + esc(ro.flags.join(', ')) + '</b>' : '') + '</dd>';
     if (pr) out += '<dt>Dr. Patel</dt><dd>' + esc(dxName(pr.dx)) + (full || st.teacher ? ' (' + esc(pr.dx || '') + ')' : '') + '<br>' + esc(pr.note || '') + '<br>Orders: ' + esc(((pr.orders || []).map(function (k) { return L.ORDERS[k].name; }).join(', ')) || 'none in office') + '<br>Referral: ' + esc(pr.referral || 'None') + ' · Follow-up: ' + esc(pr.follow || '-') + '</dd>';
     if (ow) out += '<dt>Orders done' + by(ow) + '</dt><dd>' + esc(Object.keys(ow.res || {}).map(function (k) { return L.ORDERS[k].name + ': ' + ow.res[k]; }).join(' · ')) + '</dd>';
@@ -361,7 +361,7 @@
   function select(k, label, opts) { return '<label for="f_' + k + '">' + label + '</label><select id="f_' + k + '" data-f="' + k + '"><option value="">Choose</option>' + opts.map(function (o) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[0] + '  ' + o[1] : o; return '<option value="' + esc(val) + '">' + esc(lab) + '</option>'; }).join('') + '</select>'; }
   function checks(k, label, opts) { return '<fieldset><legend>' + label + '</legend>' + opts.map(function (o, i) { var val = Array.isArray(o) ? o[0] : o, lab = Array.isArray(o) ? o[1] : o; return '<label class="ck"><input type="checkbox" data-f="' + k + '" data-list="1" value="' + esc(val) + '"> ' + esc(lab) + '</label>'; }).join('') + '</fieldset>'; }
   function box(k, label) { return '<label class="ck"><input type="checkbox" data-f="' + k + '"> ' + label + '</label>'; }
-  function asked(k) { return (st.draft.asked || []).indexOf(k) >= 0; }
+  function asked(k) { var v = st.visits[st.open]; if (v && v.actorUid) return (((v.heard || {})[st.openStage]) || []).indexOf(k) >= 0; return (st.draft.asked || []).indexOf(k) >= 0; }
   function near(a, b, tol) { var x = parseFloat(a); return !isNaN(x) && Math.abs(x - b) <= tol + 1e-9; }
   function score(items) { return { got: items.filter(function (i) { return i[0]; }).length, of: items.length, items: items.map(function (i) { return { ok: !!i[0], t: i[1] }; }) }; }
 
@@ -369,8 +369,10 @@
   var FORMS = {};
   FORMS.scheduled = {
     html: function (v) {
-      if (!st.draft.phone && !st.draft.addr && !st.draft.plan) { var c = v.chart || {}; st.draft.phone = c.phone; st.draft.addr = c.addr; st.draft.plan = c.plan; st.draft.member = c.member; }
-      return '<form class="card" id="wf"><h2>Check in</h2><p class="small">The chart shows what the office has on file. Ask the patient, then fix anything that changed.</p>' +
+      var live = !!v.actorUid;
+      if (!live && !st.draft.phone && !st.draft.addr && !st.draft.plan) { var c = v.chart || {}; st.draft.phone = c.phone; st.draft.addr = c.addr; st.draft.plan = c.plan; st.draft.member = c.member; }
+      return '<form class="card" id="wf"><h2>Check in</h2><p class="small">' + (live ? 'This chart is empty. Ask the patient for everything and type it in. Spell names exactly.' : 'The chart shows what the office has on file. Ask the patient, then fix anything that changed.') + '</p>' +
+        (live ? '<div class="grid">' + field('first', 'First name') + field('last', 'Last name') + field('dob', 'Date of birth (MM/DD/YYYY)') + '</div>' : '') +
         field('phone', 'Phone') + field('addr', 'Address') + select('plan', 'Insurance plan', Object.keys(L.PLANS)) + field('member', 'Member ID') +
         field('copay', 'Copay collected today ($)', 'inputmode="decimal"') + select('payby', 'Paid by', ['Card', 'Cash', 'Check', 'Nothing due']) +
         box('scan', 'Scanned the photo ID and both sides of the insurance card') + box('consent', 'Patient signed the privacy notice and consent to treat') +
@@ -383,13 +385,15 @@
         if (c) {
           var n = c.now, cop = L.PLANS[n.plan].copay;
           items = [[asked('id'), 'Checked two identifiers: name and date of birth'],
-            [asked('chg'), 'Asked if the address, phone or insurance had changed'],
+            [asked('chg'), v.actorUid ? 'Asked for the phone number and address' : 'Asked if the address, phone or insurance had changed']];
+          if (v.actorUid) items.push([low(d.first) === low(c.chart.first) && low(d.last) === low(c.chart.last), 'Name spelled exactly: ' + c.chart.first + ' ' + c.chart.last], [dig(d.dob) === dig(c.chart.dob), 'Date of birth: ' + c.chart.dob]);
+          items = items.concat([
             [dig(d.phone) === dig(n.phone), 'Phone is current: ' + n.phone],
             [low(d.addr).indexOf(low(n.addr.split(',')[0])) === 0, 'Address is current: ' + n.addr],
             [d.plan === n.plan && low(d.member) === low(n.member), 'Insurance matches the card: ' + n.plan + (n.member ? ' ' + n.member : '')],
             [d.copay !== undefined && d.copay !== '' && Number(d.copay) === cop, 'Collected the right copay: $' + cop],
             [!!d.scan && asked('card'), 'Asked for and scanned the ID and insurance card'],
-            [!!d.consent, 'Privacy notice and consent signed']];
+            [!!d.consent, 'Privacy notice and consent signed']]);
         }
         handOn(items && score(items), 'arrived');
       });
@@ -528,8 +532,6 @@
   }
 
   // ---------- patient actors (seniors) ----------
-  // Asks the patient answers out loud. Everything else is a reading from equipment or the test kit.
-  var VERBAL = ['id', 'chg', 'card', 'cc', 'al', 'med', 'pn', 'fu'];
   var STOP = ['have', 'with', 'that', 'this', 'from', 'they', 'been', 'were', 'will', 'just', 'very', 'when', 'what', 'your', 'into', 'than', 'then', 'there', 'about', 'really', 'since', 'days', 'week', 'weeks', 'today', 'feel', 'feels', 'keep', 'keeps'];
   function words(t) { var seen = {}; return (low(t).match(/[a-z]{4,}/g) || []).filter(function (w) { if (seen[w] || STOP.indexOf(w) >= 0) return false; seen[w] = 1; return true; }); }
   function anyOf(ws, fb) { return ws.length ? new RegExp(ws.join('|'), 'i') : fb; }
@@ -550,7 +552,7 @@
   function readyPersonas() { return Object.values(st.personas || {}).filter(function (p) { return p.ready && !p.sent && p.claimedBy; }).sort(function (a, b) { return (a.readyAt || 0) - (b.readyAt || 0); }); }
   function sendActor(p) {
     var now = Date.now();
-    var doc = { n: 0, caseId: 'custom', personaId: p.id, persona: p.persona, chart: p.persona.chart, actorUid: p.claimedBy, actorNum: p.claimedNum, stage: 'scheduled', stageAt: now, createdAt: now, heldBy: null, heldNum: null, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5) };
+    var doc = { n: 0, caseId: 'custom', personaId: p.id, persona: p.persona, chart: {}, actorUid: p.claimedBy, actorNum: p.claimedNum, stage: 'scheduled', stageAt: now, createdAt: now, heldBy: null, heldNum: null, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5) };
     return clinicRef().collection('visits').add(doc).then(function () { return clinicRef().collection('personas').doc(p.id).update({ sent: true, ready: false }); })
       .then(function () { setMsg(personaName(p) + ' (student ' + p.claimedNum + ') is at the front desk.'); }, function (e) { setMsg('Could not send the patient: ' + errText(e), 1); });
   }
@@ -593,11 +595,13 @@
     var el = $('actor'); if (!el) return;
     var p = myPersona(), v = myVisit();
     if (v && v.stage !== 'done') {
-      var c = caseOf(v), stage = v.stage, sec = SECTION[stage], asked = ((v[sec] || {}).asked) || [];
-      var lines = (PANEL[stage] || function () { return []; })(c, v).filter(function (a) { return VERBAL.indexOf(a[0]) >= 0; });
+      var c = caseOf(v), stage = v.stage, heard = ((v.heard || {})[stage]) || [];
+      var lines = (PANEL[stage] || function () { return []; })(c, v);
       var feed = stage === 'roomed' ? '<p>Dr. Patel (your teacher) will come to talk with you.</p>' : !v.heldBy ? '<p>Wait. No student has taken your chart yet.</p>' :
-        (asked.filter(function (k) { return VERBAL.indexOf(k) >= 0; }).length ? '<p>Student ' + esc(v.heldNum) + ' asked:</p>' + asked.filter(function (k) { return VERBAL.indexOf(k) >= 0; }).map(function (k) { var l = lines.find(function (x) { return x[0] === k; }); return l ? '<div class="say"><b>' + esc(l[1]) + '</b><br>Say: ' + l[2] + '</div>' : ''; }).reverse().join('') : '<p>Student ' + esc(v.heldNum) + ' has your chart. Wait for them to ask you something.</p>');
+        '<p>Student ' + esc(v.heldNum) + ' has your chart. When they ask or measure something, tap it and give them the answer. Do not tap anything they did not do.</p>' +
+        lines.map(function (l) { var on = heard.indexOf(l[0]) >= 0; return '<div class="ask"><button type="button" class="' + (on ? '' : 'quiet') + '" data-heard="' + l[0] + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Done: ' : '') + esc(l[1].replace(/^Ask /, 'They asked ').replace(/^Take /, 'They took ').replace(/^Count /, 'They counted ').replace(/^Put on /, 'They put on ').replace(/^Measure /, 'They measured ').replace(/^Confirm /, 'They confirmed ').replace(/^Run /, 'They ran ')) + '</button>' + (on ? '<p class="say">Say: ' + l[2] + '</p>' : '') + '</div>'; }).join('');
       el.innerHTML = '<div class="card"><h2>Where you are: ' + esc(stageLabel(stage)) + '</h2>' + feed + '</div>' + characterCard(c);
+      el.querySelectorAll('[data-heard]').forEach(function (b) { b.addEventListener('click', function () { var h = Object.assign({}, v.heard || {}); h[stage] = (h[stage] || []).concat([b.dataset.heard]); visitRef(v.id).update({ heard: h }).catch(function (e) { setMsg('Could not save: ' + errText(e), 1); }); }); });
       return;
     }
     if (v && v.stage === 'done' && (!p || p.sent)) {

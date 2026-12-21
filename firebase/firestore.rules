@@ -109,6 +109,10 @@ service cloud.firestore {
         // The teacher can do anything: write the provider section, move a chart back, release a hold.
         allow update: if ownsClinic();
 
+        // The senior playing this patient marks what the student asked them (used for scoring).
+        allow update: if isMember() && resource.data.actorUid == me()
+          && changed().hasOnly(['heard']);
+
         // Take a waiting chart.
         allow update: if isMember()
           && studentStage(resource.data.stage) && roleOk(resource.data.stage)
