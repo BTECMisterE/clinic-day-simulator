@@ -2,6 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>
+// Always use the newest version: if this page or its scripts changed on the server, refresh the cached copies and reload once.
+(function(){if(!window.fetch||!window.Promise)return;var K='freshAt',now=Date.now();try{if(now-(+sessionStorage.getItem(K)||0)<60000)return}catch(e){}
+function urls(){var u=[location.href.split('#')[0]];[].forEach.call(document.querySelectorAll('script[src]'),function(s){if(s.src.indexOf(location.origin)===0)u.push(s.src)});return u}
+function txt(u,m){return fetch(u,{cache:m}).then(function(r){return r.ok?r.text():null})}
+addEventListener('load',function(){var u=urls();Promise.all(u.map(function(x){return Promise.all([txt(x,'force-cache'),txt(x,'no-store')])})).then(function(p){
+if(!p.some(function(a){return a[0]!==null&&a[1]!==null&&a[0]!==a[1]}))return;try{sessionStorage.setItem(K,String(now))}catch(e){}
+return Promise.all(u.map(function(x){return fetch(x,{cache:'reload'})})).then(function(){location.reload()})}).catch(function(){})})})();
+</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clinic Day Simulator</title>
 <meta name="claude:search" content="A single-player medical office simulator for medical assisting students. Players sign in with a number only, answer phones, check patients in and out, work in a made-up electronic medical record and schedule, room a patient, and practice 28 clinical skills by choosing supplies, ordering steps and reading instruments such as a blood pressure gauge. Short chapter questions come between tasks. Each task gets a step-by-step review and the shift ends with progress codes for the teacher. Red, grey and black.">
