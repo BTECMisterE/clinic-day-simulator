@@ -51,7 +51,7 @@ LIVE.DX = [
 ];
 
 // Office visit codes the checkout student picks from.
-LIVE.EM = [['99202', 'New patient, straightforward'], ['99203', 'New patient, low complexity'], ['99212', 'Established patient, straightforward'], ['99213', 'Established patient, low complexity'], ['99214', 'Established patient, moderate complexity']];
+LIVE.EM = [['99202', 'New patient, straightforward'], ['99203', 'New patient, low complexity'], ['99204', 'New patient, moderate complexity'], ['99212', 'Established patient, straightforward'], ['99213', 'Established patient, low complexity'], ['99214', 'Established patient, moderate complexity']];
 
 LIVE.PLANS = {
   'Harbor Health PPO': { copay: 25 }, 'Evergreen HMO': { copay: 15 }, 'Connecticut Medicaid': { copay: 0 }, 'Sunrise Medicare Advantage': { copay: 10 }, 'Self-pay': { copay: 75 }
