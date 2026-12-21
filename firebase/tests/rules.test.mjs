@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
-import { doc, setDoc, getDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, query, where } from 'firebase/firestore';
 import test, { before, after, beforeEach } from 'node:test';
 
 let env;
@@ -12,14 +12,16 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async c => {
     const d = c.firestore();
-    await setDoc(doc(d, 'config/teacher'), { pin: '4321' });
+    await setDoc(doc(d, 'teacherEmails/teach@school.org'), { at: 1 });
+    await setDoc(doc(d, 'teacherEmails/t2@school.org'), { at: 1 });
   });
 });
 const db = uid => env.authenticatedContext(uid).firestore();
+// A teacher signed in with Google: verified email on the token.
+const tdb = (uid, email = uid + '@school.org', verified = true) => env.authenticatedContext(uid, { email, email_verified: verified }).firestore();
 const V = 'clinics/K7QM/visits/v1';
 async function setup(stage = 'scheduled', extra = {}) {
-  const t = db('teach');
-  await setDoc(doc(t, 'teachers/teach'), { pin: '4321', at: 1 });
+  const t = tdb('teach');
   await setDoc(doc(t, 'clinics/K7QM'), { teacherUid: 'teach', open: true });
   await setDoc(doc(t, V), { stage, heldBy: null, heldNum: null, caseId: 'c1', ...extra });
   return t;
@@ -29,9 +31,24 @@ async function join(uid, role, num = '101') { await setDoc(doc(db(uid), `clinics
 test('config is unreadable', async () => {
   await assertFails(getDoc(doc(db('a'), 'config/teacher')));
 });
-test('wrong PIN cannot become teacher', async () => {
-  await assertFails(setDoc(doc(db('a'), 'teachers/a'), { pin: '0000', at: 1 }));
-  await assertSucceeds(setDoc(doc(db('a'), 'teachers/a'), { pin: '4321', at: 1 }));
+test('only listed, verified Google emails are teachers', async () => {
+  await assertSucceeds(setDoc(doc(tdb('teach'), 'clinics/AAAA'), { teacherUid: 'teach', open: true }));
+  await assertFails(setDoc(doc(tdb('x', 'kid@school.org'), 'clinics/BBBB'), { teacherUid: 'x', open: true }));
+  await assertFails(setDoc(doc(tdb('y', 'teach@school.org', false), 'clinics/CCCC'), { teacherUid: 'y', open: true }));
+  await assertFails(setDoc(doc(db('z'), 'clinics/DDDD'), { teacherUid: 'z', open: true }));
+});
+test('teacher list: own email readable, students cannot add themselves, teachers can add others', async () => {
+  await assertSucceeds(getDoc(doc(tdb('teach'), 'teacherEmails/teach@school.org')));
+  await assertFails(getDoc(doc(tdb('x', 'kid@school.org'), 'teacherEmails/teach@school.org')));
+  await assertFails(setDoc(doc(tdb('x', 'kid@school.org'), 'teacherEmails/kid@school.org'), { at: 1 }));
+  await assertSucceeds(setDoc(doc(tdb('teach'), 'teacherEmails/new@school.org'), { addedBy: 'teach@school.org', at: 1 }));
+  await assertFails(deleteDoc(doc(tdb('teach'), 'teacherEmails/teach@school.org')));
+});
+test('a teacher lists only their own clinics', async () => {
+  await setDoc(doc(tdb('teach'), 'clinics/AAAA'), { teacherUid: 'teach', open: true });
+  await assertSucceeds(getDocs(query(collection(tdb('teach'), 'clinics'), where('teacherUid', '==', 'teach'))));
+  await assertFails(getDocs(query(collection(tdb('t2'), 'clinics'), where('teacherUid', '==', 'teach'))));
+  await assertFails(getDocs(collection(tdb('teach'), 'clinics')));
 });
 test('student cannot create a clinic', async () => {
   await assertFails(setDoc(doc(db('s'), 'clinics/ABCD'), { teacherUid: 's', open: true }));
@@ -101,8 +118,7 @@ test('students cannot create or delete visits', async () => {
 });
 test('other teacher cannot change this clinic', async () => {
   await setup();
-  await setDoc(doc(db('t2'), 'teachers/t2'), { pin: '4321', at: 1 });
-  await assertFails(updateDoc(doc(db('t2'), V), { stage: 'done' }));
+  await assertFails(updateDoc(doc(tdb('t2'), V), { stage: 'done' }));
 });
 test('section by must be the writer', async () => {
   await setup(); await join('s', 'any', '1');
@@ -117,7 +133,7 @@ test('own student records still work', async () => {
 // ---------- patient actors ----------
 const PZ = 'clinics/K7QM/personas/p1';
 async function persona(extra = {}) {
-  const t = db('teach');
+  const t = tdb('teach');
   await setDoc(doc(t, PZ), { owner: 'teach', persona: { cc: 'x' }, claimedBy: null, claimedNum: null, ready: false, sent: false, ...extra });
   return t;
 }

@@ -54,8 +54,11 @@
       if (emu) { db.useEmulator(emu, 8085); auth.useEmulator('http://' + emu + ':9099'); }
       else db.settings({ experimentalAutoDetectLongPolling: true });
       return new Promise(function (ok, bad) {
-        var stop = auth.onAuthStateChanged(function (u) { if (u) { stop(); ok(u); } });
-        auth.signInAnonymously().catch(bad);
+        var first = true;
+        var stop = auth.onAuthStateChanged(function (u) {
+          if (u) { stop(); ok(u); return; }
+          if (first) { first = false; auth.signInAnonymously().catch(bad); }
+        });
       });
     }).then(function (u) { uid = u.uid; });
   }
@@ -74,15 +77,10 @@
       '<label for="jn">Your student number</label><input id="jn" inputmode="numeric" maxlength="12" value="' + esc(saved.num || '') + '" required>' +
       '<label for="jr">Your job right now</label><select id="jr">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (saved.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
       '<button>Join the clinic</button><p class="small">Use your student number only. Never type a real patient\'s name or information.</p></form>') +
-      '<form id="teachF" class="card"><h2>Teacher</h2><p class="small">Start a clinic and get a code for the class. You play Dr. Patel.</p>' +
-      '<div id="pinRow" hidden><label for="tp">Teacher PIN</label><input id="tp" type="password" autocomplete="off"></div>' +
-      (saved.tcode ? '<button type="button" class="quiet" id="tback">Return to clinic ' + esc(saved.tcode) + '</button>' : '') +
-      '<button>Start a new clinic</button>' +
-      (teach ? '' : '') + '</form></div>' +
-      '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
+      teacherCard() + '</div>' +
+      '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="tutorial.html">How the live clinic works</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
     if ($('joinF')) $('joinF').addEventListener('submit', function (e) { e.preventDefault(); join($('jc').value.trim().toUpperCase(), $('jn').value.trim(), $('jr').value); });
-    $('teachF').addEventListener('submit', function (e) { e.preventDefault(); teacherStart(null); });
-    if ($('tback')) $('tback').addEventListener('click', function () { teacherStart(saved.tcode); });
+    wireTeacherCard();
     if (st.msg) setMsg(st.msg.text, st.msg.bad);
   }
   function remember(o) { var s = {}; try { s = JSON.parse(localStorage.getItem('liveclinic') || '{}'); } catch (e) {} Object.assign(s, o); try { localStorage.setItem('liveclinic', JSON.stringify(s)); } catch (e) {} }
@@ -97,14 +95,72 @@
     }).catch(function (e) { setMsg(e && e.code === 'permission-denied' ? 'No open clinic has that code. Check it with your teacher.' : 'Could not join: ' + errText(e), 1); });
   }
 
-  function ensureTeacher() {
-    var ref = db.collection('teachers').doc(uid);
-    return ref.get().then(function (d) {
-      if (d.exists) return true;
-      var pin = $('tp') ? $('tp').value.trim() : '';
-      if (!pin) { $('pinRow').hidden = false; $('tp').focus(); setMsg('Type your teacher PIN once on this browser.'); return false; }
-      return ref.set({ pin: pin, at: Date.now() }).then(function () { return true; }, function (e) { setMsg(e && e.code === 'permission-denied' ? 'That PIN does not match the one saved in Firebase (config > teacher > pin, type string, no spaces).' : 'Could not check the PIN: ' + ((e && (e.code || e.message)) || e), 1); return false; });
+  // ---------- teacher sign-in (Google) ----------
+  // A teacher is a Google account whose email is listed in Firestore teacherEmails (see firebase/README.md).
+  function gUser() { var u = auth && auth.currentUser; return u && !u.isAnonymous && u.email ? u : null; }
+  function teacherCard() {
+    var g = gUser();
+    if (!g) return '<div class="card" id="teachF"><h2>Teacher</h2><p class="small">Sign in with your school Google account to start a clinic or go back to one. You play Dr. Patel.</p>' +
+      '<button type="button" id="gIn">Sign in with Google</button></div>';
+    return '<div class="card" id="teachF"><h2>Teacher</h2><p class="small">Signed in as <b>' + esc(g.email) + '</b> · <button type="button" class="link" id="gOut">Sign out</button></p>' +
+      '<div id="tArea"><p class="small">Checking...</p></div></div>';
+  }
+  function wireTeacherCard() {
+    if ($('gIn')) $('gIn').addEventListener('click', googleIn);
+    if ($('gOut')) $('gOut').addEventListener('click', function () {
+      setMsg('Signing out...');
+      auth.signOut().then(function () { return auth.signInAnonymously(); }).then(function (u) { uid = u.user.uid; st.teacherOk = false; setMsg(''); render(); }, function (e) { setMsg(errText(e), 1); });
     });
+    if (gUser()) loadTeacherArea();
+  }
+  function googleIn() {
+    setMsg('Opening Google sign-in...');
+    var p;
+    if (Q.get('emu') && Q.get('temail')) {
+      // Local testing only: the Auth emulator accepts a made-up Google token.
+      p = auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'g-' + Q.get('temail'), email: Q.get('temail'), email_verified: true })));
+    } else {
+      var prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
+      p = auth.signInWithPopup(prov);
+    }
+    p.then(function (r) { uid = r.user.uid; setMsg(''); render(); }, function (e) {
+      var c = e && e.code;
+      setMsg(c === 'auth/popup-blocked' ? 'The sign-in window was blocked. Allow pop-ups for this site and try again.' :
+        c === 'auth/operation-not-allowed' ? 'Google sign-in is not turned on in Firebase yet (Authentication > Sign-in method > Google).' :
+        c === 'auth/unauthorized-domain' ? 'This website is not on the Firebase authorized domains list.' :
+        (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') ? '' : 'Could not sign in: ' + ((e && (e.code || e.message)) || e), 1);
+    });
+  }
+  function isListedTeacher() {
+    var g = gUser(); if (!g) return Promise.resolve(false);
+    return db.collection('teacherEmails').doc(g.email.toLowerCase()).get().then(function (d) { return d.exists; }, function () { return false; });
+  }
+  function loadTeacherArea() {
+    isListedTeacher().then(function (ok) {
+      st.teacherOk = ok;
+      var el = $('tArea'); if (!el) return;
+      if (!ok) { el.innerHTML = '<p class="msg bad">' + esc(gUser().email) + ' is not on the teacher list. Ask a teacher who already uses the live clinic to add you, or add it in Firebase (Firestore > teacherEmails).</p>'; return; }
+      el.innerHTML = '<button type="button" id="tNew">Start a new clinic</button><h3>Your clinics</h3><div id="tList"><p class="small">Loading...</p></div>' +
+        '<details><summary>Add another teacher</summary><label for="tAdd">Their Google email</label><input id="tAdd" type="email" autocomplete="off"><button type="button" class="quiet" id="tAddB">Add teacher</button></details>';
+      $('tNew').addEventListener('click', function () { teacherStart(null); });
+      $('tAddB').addEventListener('click', function () {
+        var e = low($('tAdd').value);
+        if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]+$/.test(e)) return setMsg('Type a full email address.', 1);
+        db.collection('teacherEmails').doc(e).set({ addedBy: gUser().email.toLowerCase(), at: Date.now() }).then(function () { $('tAdd').value = ''; setMsg(e + ' can now sign in as a teacher.'); }, function (x) { setMsg('Could not add: ' + errText(x), 1); });
+      });
+      db.collection('clinics').where('teacherUid', '==', uid).get().then(function (qs) {
+        var rows = qs.docs.map(function (d) { return Object.assign({ code: d.id }, d.data()); }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+        var l = $('tList'); if (!l) return;
+        l.innerHTML = rows.length ? '<ul class="clist">' + rows.map(function (c) {
+          return '<li><button type="button" class="quiet" data-go="' + esc(c.code) + '">Open ' + esc(c.code) + '</button> <span class="small">started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + (c.open === false ? ' · closed to new students' : '') + '</span></li>';
+        }).join('') + '</ul>' : '<p class="small">No clinics yet.</p>';
+        l.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { teacherStart(b.getAttribute('data-go')); }); });
+      }, function (e) { var l = $('tList'); if (l) l.innerHTML = '<p class="msg bad">Could not load your clinics: ' + esc(errText(e)) + '</p>'; });
+    });
+  }
+  function ensureTeacher() {
+    if (!gUser()) { setMsg('Sign in with Google first.', 1); return Promise.resolve(false); }
+    return isListedTeacher().then(function (ok) { if (!ok) setMsg('This Google account is not on the teacher list.', 1); return ok; });
   }
   function teacherStart(existing) {
     setMsg('Checking...');
@@ -168,11 +224,11 @@
     if (st.view === 'actor') return viewActor();
     if (st.view === 'editor') return viewEditor();
     app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">' + (st.teacher ? 'You are Dr. Patel. Students join with code <b>' + esc(st.code) + '</b>.' : 'Student ' + esc(st.me.num) + ' · <label class="inl" for="rr">Job</label> <select id="rr" class="inl">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (st.me.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') + '</p></div>' +
-      '<div class="row"><button type="button" class="quiet" id="toScores">' + (st.teacher ? 'Class scores' : 'My scores') + '</button><button type="button" class="quiet" id="leave">Leave</button></div></div>' +
+      '<div class="row"><button type="button" class="quiet" id="toScores">' + (st.teacher ? 'Class scores' : 'My scores') + '</button><button type="button" class="quiet" id="leave">' + (st.teacher ? 'All my clinics' : 'Leave') + '</button></div></div>' +
       (st.teacher ? teacherBar() : '') + '<p id="msg" class="msg" role="status"></p><div id="board" class="board"></div>';
     if ($('rr')) $('rr').addEventListener('change', function () { var r = this.value; clinicRef().collection('members').doc(uid).set({ num: st.me.num, role: r, at: Date.now() }).then(function () { st.me.role = r; remember({ role: r }); renderBoard(); }, function (e) { setMsg('Could not change job: ' + errText(e), 1); }); });
     $('toScores').addEventListener('click', function () { st.view = 'scores'; render(); });
-    $('leave').addEventListener('click', function () { st.unsub.forEach(function (f) { f(); }); st.unsub = []; clearInterval(autoTimer); autoTimer = null; st.visits = {}; st.view = 'start'; st.msg = ''; render(); });
+    $('leave').addEventListener('click', function () { st.unsub.forEach(function (f) { f(); }); st.unsub = []; clearInterval(autoTimer); autoTimer = null; st.autoMin = 0; st.teacher = false; st.code = ''; st.visits = {}; st.view = 'start'; st.msg = ''; render(); });
     if (st.teacher) wireTeacherBar();
     if (st.msg) setMsg(st.msg.text, st.msg.bad);
     renderBoard();

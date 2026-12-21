@@ -4,8 +4,8 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-proxy-server'] });
   const errs = [];
   async function page(name, q = '') { const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } }); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(name + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(name + ' console: ' + m.text()); }); await p.goto(URL + q); await p.waitForSelector('h1'); return p; }
-  const T = await page('teacher', '&teacher=1');
-  await T.click('#teachF button:not(.quiet)'); await T.waitForSelector('#tp:visible'); await T.fill('#tp', '4321'); await T.click('#teachF button:not(.quiet)');
+  const T = await page('teacher', '&teacher=1&temail=teach@school.org');
+  await T.click('#gIn'); await T.waitForSelector('#tNew'); await T.click('#tNew');
   await T.waitForSelector('#next'); const code = (await T.textContent('h1')).replace('Clinic ', '').trim();
   // teacher creates a character from a template, changing the name
   await T.click('#mkP'); await T.waitForSelector('#ef'); await T.selectOption('#e_tpl', 'c5'); await T.waitForTimeout(200);
