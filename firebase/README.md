@@ -24,18 +24,18 @@ The simulator works fully offline by default. Saving to Firebase is off until yo
 The live clinic lets the whole class run one clinic together. The teacher opens it and gets a code, students join with the code and their student number, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
 
 ### One-time setup (project owner, about 10 minutes)
-1. Firebase console > Authentication > Sign-in method: turn on **Anonymous**.
+1. Firebase console > Authentication > Sign-in method: turn on **Anonymous** (students) and **Google** (teachers).
 2. Authentication > Settings > Authorized domains: add `btecmistere.github.io`.
 3. Firestore Database > Rules: paste all of `firebase/firestore.rules` and press **Publish**.
-4. Set your teacher PIN: Firestore Database > Data > Start collection `config`, document ID `teacher`, field `pin` (string) = a PIN only you know. Students can never read it.
-5. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start.
+4. Add yourself as a teacher: Firestore Database > Data > Start collection `teacherEmails`, document ID = your Google email in lower case, one field `at` (number) = 1. After that, any teacher can add other teachers from the live clinic start page (Add another teacher).
+5. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start. Skip this if teachers want to come back to old clinics.
 6. On a school Chromebook, open `firebase/test.html` on the live site. It should say Connected.
 
 ### What is stored
-- `clinics/{code}`: the teacher's anonymous ID, open or closed, and when it expires.
+- `clinics/{code}`: the teacher's account ID, open or closed, and when it expires.
 - `clinics/{code}/members/{uid}`: student number and current job.
 - `clinics/{code}/visits/{id}`: one fictional patient visit with a section per stage, and each student's score for their stage.
-- `teachers/{uid}`: marks a browser that typed the right PIN.
+- `teacherEmails/{email}`: the Google accounts that can act as teachers, and who added them. A signed-in teacher sees their own clinics listed and can reopen any of them.
 
 ### Rules in short
 - Only members of a clinic (and its teacher) can read it.

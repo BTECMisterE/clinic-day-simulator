@@ -15,24 +15,27 @@ service cloud.firestore {
     }
 
     // ---------- Live clinic ----------
-    // config/teacher holds { pin: "..." }. Ken sets it in the Firebase console.
-    // Nobody can read or change it from the app.
+    // Nothing under config is readable or writable from the app.
     match /config/{doc} {
       allow read, write: if false;
     }
 
-    // A browser becomes a teacher by typing the right PIN once.
-    // The PIN is checked here and never readable by students.
-    match /teachers/{uid} {
-      allow read: if signedIn() && me() == uid;
-      allow create: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['pin', 'at'])
-        && request.resource.data.pin == get(/databases/$(database)/documents/config/teacher).data.pin;
-      allow update, delete: if false;
-    }
-
+    // Teachers sign in with Google. A teacher is anyone whose Google email has a
+    // document in teacherEmails (document ID = the email, lower case).
+    // Ken adds the first one in the Firebase console; teachers can then add others from the app.
+    function myEmail() { return request.auth.token.email; }
     function isTeacher() {
-      return signedIn() && exists(/databases/$(database)/documents/teachers/$(me()));
+      return signedIn() && request.auth.token.email_verified == true
+        && myEmail() is string
+        && exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower()));
+    }
+    match /teacherEmails/{email} {
+      allow get: if signedIn() && myEmail() is string && myEmail().lower() == email;
+      allow list: if isTeacher();
+      allow create: if isTeacher() && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]+$')
+        && request.resource.data.keys().hasOnly(['addedBy', 'at']);
+      allow update: if false;
+      allow delete: if isTeacher() && email != myEmail().lower();
     }
 
     match /clinics/{code} {
@@ -43,6 +46,8 @@ service cloud.firestore {
       function myRole() { return get(memberPath()).data.role; }
 
       allow read: if isMember() || ownsClinic();
+      // A teacher can list their own clinics to come back to them.
+      allow list: if isTeacher() && resource.data.teacherUid == me();
       // Lets a teacher check that a new code is free. Reveals nothing about real clinics.
       allow get: if signedIn() && resource == null;
       allow create: if isTeacher() && request.resource.data.teacherUid == me()

@@ -92,9 +92,8 @@ window.LIVE = window.LIVE || {};
         '<p>Questions? Call ' + OFFICE.phone + '. After hours, call the same number for the on-call provider. In an emergency, call 911.</p>' + line('Reviewed with patient by (initials)', '') + foot();
     },
     appt: function (c) {
-      var p = c.plan || {};
-      var card = '<div class="card2"><b>' + OFFICE.name + '</b><br>' + OFFICE.addr + ' · ' + OFFICE.phone + '<h3>Your next appointment</h3>' + line('Patient', c.chart.first + ' ' + c.chart.last) + line('Return in', p.follow || '') + line('Day and date', '') + line('Time', '') + line('With', OFFICE.doc) +
-        (p.referral && p.referral !== 'None' && !/lab/i.test(p.referral) ? line('Referral sent to', p.referral) : '') +
+      var card = '<div class="card2"><b>' + OFFICE.name + '</b><br>' + OFFICE.addr + ' · ' + OFFICE.phone + '<h3>Your next appointment</h3>' + line('Patient', c.chart.first + ' ' + c.chart.last) + line('Return in', '') + line('Day and date', '') + line('Time', '') + line('With', OFFICE.doc) +
+        line('Referral sent to', '') +
         '<p class="small">Please arrive 15 minutes early. Bring your insurance card, photo ID and all your medicines. If you cannot come, call at least 24 hours ahead.</p></div>';
       return head('Next Appointment Card') + '<p class="small">Cut on the dotted lines. Two copies: one for the patient, one for the chart.</p>' + card + card + foot();
     }
