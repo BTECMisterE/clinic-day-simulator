@@ -24,16 +24,17 @@ The simulator works fully offline by default. Saving to Firebase is off until yo
 The live clinic lets the whole class run one clinic together. The teacher opens it and gets a code, students join with the code and their student number, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
 
 ### One-time setup (project owner, about 10 minutes)
-1. Firebase console > Authentication > Sign-in method: turn on **Anonymous** (students) and **Google** (teachers).
+1. Firebase console > Authentication > Sign-in method: turn on **Google** (students and teachers) and **Anonymous** (used by the main simulator).
 2. Authentication > Settings > Authorized domains: add `btecmistere.github.io`.
 3. Firestore Database > Rules: paste all of `firebase/firestore.rules` and press **Publish**.
-4. Add yourself as a teacher: Firestore Database > Data > Start collection `teacherEmails`, document ID = your Google email in lower case, one field `at` (number) = 1. After that, any teacher can add other teachers from the live clinic start page (Add another teacher).
-5. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start. Skip this if teachers want to come back to old clinics.
-6. On a school Chromebook, open `firebase/test.html` on the live site. It should say Connected.
+4. Set the school email domain: Firestore Database > Data > Start collection `schoolDomains`, document ID = the domain (for Bristol Tech: `cttech.org`), one field `at` (number) = 1. Add another document for each extra domain. Only Google accounts from these domains can join a clinic as students.
+5. Add yourself as a teacher: Firestore Database > Data > Start collection `teacherEmails`, document ID = your Google email in lower case, one field `at` (number) = 1. After that, any teacher can add other teachers from the live clinic start page (Add another teacher).
+6. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start. Skip this if teachers want to come back to old clinics.
+7. On a school Chromebook, open `firebase/test.html` on the live site. It should say Connected.
 
 ### What is stored
 - `clinics/{code}`: the teacher's account ID, open or closed, and when it expires.
-- `clinics/{code}/members/{uid}`: student number and current job.
+- `clinics/{code}/members/{uid}`: the student's name and school email from Google, and current job.
 - `clinics/{code}/visits/{id}`: one fictional patient visit with a section per stage, and each student's score for their stage.
 - `teacherEmails/{email}`: the Google accounts that can act as teachers, and who added them. A signed-in teacher sees their own clinics listed and can reopen any of them.
 
