@@ -79,7 +79,7 @@
       (saved.tcode ? '<button type="button" class="quiet" id="tback">Return to clinic ' + esc(saved.tcode) + '</button>' : '') +
       '<button>Start a new clinic</button>' +
       (teach ? '' : '') + '</form></div>' +
-      '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="../firebase/test.html">Test the connection</a></p>';
+      '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
     if ($('joinF')) $('joinF').addEventListener('submit', function (e) { e.preventDefault(); join($('jc').value.trim().toUpperCase(), $('jn').value.trim(), $('jr').value); });
     $('teachF').addEventListener('submit', function (e) { e.preventDefault(); teacherStart(null); });
     if ($('tback')) $('tback').addEventListener('click', function () { teacherStart(saved.tcode); });
@@ -223,6 +223,7 @@
     return '<div class="tbar card"><button type="button" id="next">Send next patient</button>' +
       '<label class="inl" for="auto">Auto arrival</label><select id="auto" class="inl"><option value="0">Off</option><option value="3">Every 3 min</option><option value="5">Every 5 min</option><option value="8">Every 8 min</option></select>' +
       '<button type="button" class="quiet" id="mkP">Create a patient character</button>' +
+      '<button type="button" class="quiet" id="paperB">Print paperwork</button>' +
       '<button type="button" class="quiet" id="blank">Blank visit (role play)</button>' +
       '<button type="button" class="quiet" id="openT">' + (c.open === false ? 'Let students join again' : 'Stop new students joining') + '</button>' +
       '<span class="small" id="mem"></span></div><div id="actors"></div>';
@@ -230,6 +231,7 @@
   function wireTeacherBar() {
     $('next').addEventListener('click', function () { sendPatient(); });
     $('mkP').addEventListener('click', function () { st.editFrom = null; st.view = 'editor'; render(); });
+    $('paperB').addEventListener('click', function () { openPaperwork(null); });
     $('auto').value = String(st.autoMin || 0);
     $('auto').addEventListener('change', function () { st.autoMin = +this.value; clearInterval(autoTimer); autoTimer = null; if (st.autoMin) { autoTimer = setInterval(sendPatient, st.autoMin * 60000); setMsg('A new patient will arrive every ' + st.autoMin + ' minutes while this page stays open.'); } else setMsg('Auto arrival is off.'); });
     $('blank').addEventListener('click', function () {
@@ -255,12 +257,13 @@
     app.innerHTML = '<div class="top"><div><h1>' + esc(nameOf(v)) + '</h1><p class="small">' + esc(stageLabel(stage)) + (st.readOnly ? ' · view only' : '') + '</p></div><div class="row">' +
       '<button type="button" class="quiet" id="toBoard">Back to the board' + (st.readOnly || st.teacher ? '' : ' (keep this chart)') + '</button>' +
       (st.readOnly || st.teacher ? '' : '<button type="button" class="quiet" id="giveBack">Give this chart back</button>') + '</div></div>' +
-      '<p id="msg" class="msg" role="status"></p><div class="work"><aside id="panel" class="card"></aside><div id="form"></div></div>';
+      '<p id="msg" class="msg" role="status"></p>' + (st.readOnly || stage === 'roomed' ? '' : '<div class="hintbar"><button type="button" class="quiet" id="hintB">Hint: what do I do next?</button> <span id="hintT" class="hint" role="status"></span></div>') + '<div class="work"><aside id="panel" class="card"></aside><div id="form"></div></div>';
     $('toBoard').addEventListener('click', function () { flushSave().then(function () { st.view = 'board'; st.open = null; render(); }); });
     if ($('giveBack')) $('giveBack').addEventListener('click', function () { flushSave().then(function () { return visitRef(v.id).update({ heldBy: null, heldNum: null }); }).then(function () { st.view = 'board'; st.open = null; render(); }); });
     renderPanel();
     if (st.readOnly) $('form').innerHTML = summaryHtml(v, true);
     else { $('form').innerHTML = FORMS[stage].html(v); FORMS[stage].wire(v); }
+    if ($('hintB')) $('hintB').addEventListener('click', function () { var t = nextStep(st.visits[st.open] || v, stage); st.draft.hints = (st.draft.hints || 0) + 1; queueSave(); $('hintT').textContent = t; });
   }
   function renderPanel() {
     var v = st.visits[st.open], el = $('panel'); if (!v || !el) return;
@@ -322,7 +325,7 @@
   function dxName(code) { var d = L.DX.find(function (x) { return x[0] === code; }); return d ? d[1] : (code || ''); }
   function scoreList(v) {
     return ['checkin', 'rooming', 'orderwork', 'checkout'].filter(function (k) { return v[k] && v[k].score; }).map(function (k) {
-      var s = v[k].score; return '<h3>' + { checkin: 'Check-in', rooming: 'Rooming', orderwork: 'Orders', checkout: 'Checkout' }[k] + ': ' + s.got + ' of ' + s.of + ' (student ' + esc(v[k].num) + ')</h3><ul class="items">' + s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul>';
+      var s = v[k].score; return '<h3>' + { checkin: 'Check-in', rooming: 'Rooming', orderwork: 'Orders', checkout: 'Checkout' }[k] + ': ' + s.got + ' of ' + s.of + ' (student ' + esc(v[k].num) + (v[k].hints ? ', ' + v[k].hints + ' hint' + (v[k].hints > 1 ? 's' : '') : '') + ')</h3><ul class="items">' + s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul>';
     }).join('');
   }
 
@@ -490,10 +493,12 @@
         checks('cpt', 'Procedure and supply codes to bill (CPT and HCPCS)', CPTS()) +
         select('follow', 'Follow-up booked', L.FOLLOWUPS) + select('referral', 'Referral or send-out sent', L.REFERRALS) +
         box('avs', 'Gave the after-visit summary and reviewed it with the patient') +
+        '<p class="small"><button type="button" class="quiet" id="paperC">Open this patient\'s paperwork</button> Print the appointment card, education sheet and prescription to hand to the patient.</p>' +
         '<button type="button" id="hand">Close the visit</button></form>';
     },
     wire: function (v) {
       bind($('wf'));
+      $('paperC').addEventListener('click', function () { openPaperwork(v); });
       var list = function () { var q = low($('cbq').value); $('cbl').innerHTML = L.DX.filter(function (x) { return !q || low(x[1]).indexOf(q) >= 0; }).map(function (x) { return '<li><b>' + esc(x[0]) + '</b> ' + esc(x[1]) + '</li>'; }).join(''); };
       $('cbq').addEventListener('input', list); list();
       $('hand').addEventListener('click', function () {
@@ -511,21 +516,67 @@
     }
   };
 
+  // ---------- paperwork ----------
+  // Opens the printable packet. Characters are handed over through this browser's storage.
+  function openPaperwork(v) {
+    var ps = Object.values(st.personas || {}).map(function (p) { return p.persona; });
+    var id = '';
+    if (v && v.persona) { ps = [v.persona]; id = 'p0'; } else if (v && v.caseId) id = v.caseId;
+    try { localStorage.setItem('livePaperPersonas', JSON.stringify(ps)); } catch (e) {}
+    window.open('paperwork.html' + (id ? '?id=' + encodeURIComponent(id) : ''), '_blank');
+  }
+
+  // ---------- hints ----------
+  // Says what to do next without giving the answer. Each use is counted and shown to the teacher.
+  function blank(k) { return st.draft[k] === undefined || String(st.draft[k]).trim() === ''; }
+  function nextStep(v, stage) {
+    var live = !!v.actorUid, d = st.draft, steps = [];
+    if (stage === 'scheduled') steps = [
+      [!asked('id'), 'Greet the patient and check two identifiers: ask for their full name and date of birth.'],
+      [live && (blank('first') || blank('last') || blank('dob')), 'Type the name and date of birth exactly as the patient says them. Ask them to spell the name.'],
+      [!asked('chg'), live ? 'Ask for their phone number and home address.' : 'Ask if their address, phone number or insurance has changed since the last visit.'],
+      [blank('phone') || blank('addr'), 'Make sure the phone and address in the chart are current.'],
+      [!asked('card'), 'Ask for a photo ID and the insurance card.'],
+      [blank('plan') || (d.plan !== 'Self-pay' && blank('member')), 'Enter the insurance plan and member ID from the card.'],
+      [blank('copay'), 'Collect the copay. The amount is printed on the insurance card.'],
+      [!d.scan, 'Scan the ID and both sides of the card, then check that box.'],
+      [!d.consent, 'Have the patient sign the privacy notice and the consent to treat, then check that box.']];
+    else if (stage === 'arrived') {
+      steps = [[!asked('id'), 'Before anything else, confirm the patient\'s name and date of birth.'],
+        [!asked('cc') || blank('cc'), 'Ask why they came in today and write it in their own words.'],
+        [!asked('al') || blank('allergy'), 'Ask about allergies and what reaction they cause.'],
+        [!asked('med') || blank('meds'), 'Ask what medicines they take, including vitamins and over-the-counter ones.'],
+        [!asked('pn') || blank('pain'), 'Ask them to rate their pain from 0 to 10.']];
+      [['t', 'temp', 'Take the temperature.'], ['p', 'pulse', 'Count the pulse for a full minute.'], ['p', 'resp', 'Count the respirations without telling the patient.'], ['bp', 'sys', 'Take the blood pressure.'], ['bp', 'dia', 'Record both blood pressure numbers.'], ['o2', 'spo2', 'Put on the pulse oximeter.'], ['hw', 'wt', 'Measure height and weight.']].forEach(function (x) { steps.push([!asked(x[0]) || blank(x[1]), x[2]]); });
+      steps.push([!d.flagHint, 'Compare each reading with the normal adult ranges. Check the box for anything outside the range so Dr. Patel knows.']);
+      d.flagHint = true;
+    } else if (stage === 'orders') {
+      ((v.provider || {}).orders || []).forEach(function (k) { var o = L.ORDERS[k]; steps.push([!(d['steps_' + k] || []).length, 'Read Dr. Patel\'s order, then check only the steps you would do for the ' + o.name.toLowerCase() + '. Leave out anything unsafe.']); steps.push([!asked('run_' + k) || blank('res_' + k), 'Run the ' + o.name.toLowerCase() + ' and record the result.']); });
+    } else if (stage === 'checkout') steps = [
+      [blank('icd'), 'Read Dr. Patel\'s diagnosis in the chart, then find its ICD-10-CM code in the code book.'],
+      [!(d.cpt || []).length, 'Pick the office visit level, plus a code for each test or treatment done today.'],
+      [blank('follow') || !asked('fu'), 'Ask when the patient can come back and book the follow-up Dr. Patel ordered.'],
+      [blank('referral'), 'Check whether Dr. Patel ordered a referral or a send-out test. Choose None if not.'],
+      [!d.avs, 'Give the after-visit summary and go over it with the patient.']];
+    var next = steps.find(function (x) { return x[0]; });
+    return next ? next[1] : 'Everything looks filled in. Check your work, then use the red button to send the chart on.';
+  }
+
   // ---------- scores ----------
   function viewScores() {
     var vs = Object.values(st.visits).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }), rows = [];
-    vs.forEach(function (v) { ['checkin', 'rooming', 'orderwork', 'checkout'].forEach(function (k) { var s = v[k]; if (s && s.score && (st.teacher || s.by === uid)) rows.push({ num: s.num, v: v, k: k, s: s.score }); }); });
+    vs.forEach(function (v) { ['checkin', 'rooming', 'orderwork', 'checkout'].forEach(function (k) { var s = v[k]; if (s && s.score && (st.teacher || s.by === uid)) rows.push({ num: s.num, v: v, k: k, s: s.score, h: s.hints || 0 }); }); });
     var lab = { checkin: 'Check-in', rooming: 'Rooming', orderwork: 'Orders', checkout: 'Checkout' };
     var h = '<div class="top"><h1>' + (st.teacher ? 'Class scores' : 'My scores') + '</h1><div class="row">' + (st.teacher ? '<button type="button" class="quiet" id="csv">Download CSV</button>' : '') + '<button type="button" id="toBoard">Back to the board</button></div></div>';
     if (st.teacher) {
       var by = {}; rows.forEach(function (r) { var b = by[r.num] = by[r.num] || { got: 0, of: 0, n: 0 }; b.got += r.s.got; b.of += r.s.of; b.n++; });
       h += '<table class="tbl"><thead><tr><th>Student</th><th>Stages done</th><th>Points</th><th>Percent</th></tr></thead><tbody>' + Object.keys(by).sort().map(function (n) { var b = by[n]; return '<tr><td>' + esc(n) + '</td><td>' + b.n + '</td><td>' + b.got + ' of ' + b.of + '</td><td>' + Math.round(100 * b.got / b.of) + '%</td></tr>'; }).join('') + '</tbody></table>';
     }
-    h += rows.length ? rows.map(function (r) { return '<details class="card"><summary><b>' + esc(nameOf(r.v)) + '</b> · ' + lab[r.k] + (st.teacher ? ' · student ' + esc(r.num) : '') + ' · ' + r.s.got + ' of ' + r.s.of + '</summary><ul class="items">' + r.s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul></details>'; }).join('') : '<p>No finished stages yet.</p>';
+    h += rows.length ? rows.map(function (r) { return '<details class="card"><summary><b>' + esc(nameOf(r.v)) + '</b> · ' + lab[r.k] + (st.teacher ? ' · student ' + esc(r.num) : '') + ' · ' + r.s.got + ' of ' + r.s.of + (r.h ? ' · ' + r.h + ' hint' + (r.h > 1 ? 's' : '') : '') + '</summary><ul class="items">' + r.s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul></details>'; }).join('') : '<p>No finished stages yet.</p>';
     app.innerHTML = h;
     $('toBoard').addEventListener('click', function () { st.view = 'board'; render(); });
     if ($('csv')) $('csv').addEventListener('click', function () {
-      var lines = [['clinic', 'student', 'patient', 'stage', 'got', 'of', 'missed']].concat(rows.map(function (r) { return [st.code, r.num, nameOf(r.v), lab[r.k], r.s.got, r.s.of, r.s.items.filter(function (i) { return !i.ok; }).map(function (i) { return i.t; }).join('; ')]; }));
+      var lines = [['clinic', 'student', 'patient', 'stage', 'got', 'of', 'hints', 'missed']].concat(rows.map(function (r) { return [st.code, r.num, nameOf(r.v), lab[r.k], r.s.got, r.s.of, r.h, r.s.items.filter(function (i) { return !i.ok; }).map(function (i) { return i.t; }).join('; ')]; }));
       var csv = lines.map(function (l) { return l.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'live-clinic-' + st.code + '.csv'; a.click();
     });
@@ -650,6 +701,7 @@
       '<h3>Readings the rooming student will get</h3><div class="grid">' + [['temp', 'Temperature °F'], ['pulse', 'Pulse'], ['resp', 'Respirations'], ['sys', 'BP top number'], ['dia', 'BP bottom number'], ['spo2', 'SpO2 %'], ['wt', 'Weight lb'], ['pain', 'Pain 0-10']].map(function (x) { return f(x[0], x[1], V[x[0]] == null ? '' : V[x[0]], 'inputmode="decimal"'); }).join('') + f('ht', 'Height', V.ht || '') + '</div>' +
       '<h3>Suggested plan for Dr. Patel (the answer key)</h3><div class="grid">' + sel('dx', 'Diagnosis', L.DX, B('plan.dx')) + sel('em', 'Visit level', L.EM, B('plan.em')) + sel('ref', 'Referral', L.REFERRALS, B('plan.referral', 'None')) + sel('fu', 'Follow-up', L.FOLLOWUPS, B('plan.follow')) + '</div>' +
       f('note', 'Dr. Patel\'s note', B('plan.note')) +
+      '<h3>Prescription (optional)</h3><div class="grid">' + f('rxd', 'Medicine and strength', B('plan.rx.drug')) + f('rxs', 'Directions', B('plan.rx.sig')) + f('rxq', 'Quantity', B('plan.rx.qty')) + f('rxr', 'Refills', B('plan.rx.refills')) + '</div>' +
       '<fieldset><legend>In-office orders and their results</legend>' + Object.keys(L.ORDERS).map(function (k) { var o = L.ORDERS[k], on = (B('plan.orders', []) || []).indexOf(k) >= 0, r = (B('results', {}) || {})[k] || ''; return '<label class="ck"><input type="checkbox" id="eo_' + k + '"' + (on ? ' checked' : '') + '> ' + esc(o.name) + '</label>' + (o.kind === 'pick' ? '<select id="er_' + k + '"><option value="">Result</option>' + o.options.map(function (x) { return '<option' + (x === r ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '<input id="er_' + k + '" placeholder="Result' + (o.unit ? ' (' + esc(o.unit) + ')' : '') + '" value="' + esc(r) + '">'); }).join('') + '</fieldset>' +
       '<button>Save patient</button></form>';
     $('eBack').addEventListener('click', function () { st.view = st.teacher ? 'board' : 'actor'; render(); });
@@ -667,7 +719,7 @@
       var chart = { first: g('first'), last: g('last'), dob: g('dob'), phone: g('phone'), addr: g('addr'), plan: g('plan'), member: g('member') };
       var persona = { chart: chart, now: { phone: g('nphone') || chart.phone, addr: g('naddr') || chart.addr, plan: g('nplan') || chart.plan, member: g('nmember') || (g('nplan') ? '' : chart.member), changeSay: g('say') || 'No, nothing has changed.' },
         isNew: /^9920/.test(g('em')), cc: g('cc'), hpi: g('hpi'), allergy: g('allergy'), meds: g('meds'), vit: vit,
-        plan: { dx: g('dx'), em: g('em'), orders: orders, referral: g('ref') || 'None', follow: g('fu'), note: g('note') }, results: results };
+        plan: { dx: g('dx'), em: g('em'), orders: orders, referral: g('ref') || 'None', follow: g('fu'), note: g('note'), rx: g('rxd') ? { drug: g('rxd'), sig: g('rxs'), qty: g('rxq'), refills: g('rxr') } : null }, results: results };
       savePersona(persona).then(function () { st.view = st.teacher ? 'board' : 'actor'; render(); setMsg(chart.first + ' ' + chart.last + ' is saved.' + (st.teacher ? ' A senior can pick this patient now.' : '')); });
     });
   }
