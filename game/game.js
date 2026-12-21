@@ -80,21 +80,29 @@ function onEnd(S){if(!S||S.demo)return;var d=load(),p=player(d,S.n),ev=[];if(!se
  var all=(S.res||[]).reduce(function(a,r){return a.concat(r||[])},[]);
  if(all.length){gain(p,XP_SHIFT*(S.mode==='practice'?0.5:1),'shift finished',ev);badge(p,'first',ev);if(all.every(function(x){return x.ok}))badge(p,'perfect',ev);tick(p,'shift',1,ev)}
  store(d);show(ev)}
- hud(S);var box=document.getElementById('gEnd');if(box)box.innerHTML=trophies(p)}
+ hud(S);var box=document.getElementById('gEnd');if(box)box.innerHTML=trophies(p,S.n)}
 
 function questHTML(p){var D=dayOf(p),st=p.streak&&(p.streak.last===today()||p.streak.last===today(-1))?p.streak.n:0;
  return'<h2>Today\'s quests</h2><ul class="gQ">'+questsFor(D.d).map(function(q){var c=Math.min(D.c[q[0]]||0,q[2]),ok=D.done.indexOf(q[0])>=0;return'<li class="'+(ok?'got':'')+'"><span>'+(ok?'Done':c+' / '+q[2])+'</span>'+esc(q[1])+' <i>+'+q[3]+' XP</i></li>'}).join('')+'</ul><p class="small">Day streak: <b>'+st+'</b> '+(st===1?'day':'days')+'. New quests every day.</p>'}
 // Quest panel on the task review screen, above Next task.
 function revBox(p){var v=document.getElementById('vRev'),nx=document.getElementById('nx');if(!v||!nx)return;var b=document.getElementById('gRev');if(!b){b=document.createElement('div');b.id='gRev';v.insertBefore(b,nx)}b.innerHTML=questHTML(p)}
-function trophies(p){var r=rankOf(p.xp);
+// Rank code for the class board: number, XP and two check letters, e.g. 07-0150-QK.
+function chk(n,xp){var h=(n*7919+xp*104729+17)>>>0,A='ABCDEFGHJKLMNPQRSTUVWXYZ';return A[h%24]+A[Math.floor(h/24)%24]}
+function rankCode(n,xp){return('0'+n).slice(-2)+'-'+('000'+xp).slice(-4)+'-'+chk(n,xp)}
+// Leaderboard of every student number that has played on this device.
+function boardHTML(me){var d=load(),rows=Object.keys(d.p).map(function(n){return{n:+n,xp:Math.max(0,+d.p[n].xp||0)}}).filter(function(r){return r.n>=1&&r.n<=31&&r.xp>0}).sort(function(a,b){return b.xp-a.xp||a.n-b.n}).slice(0,10);
+ if(!rows.length)return'';return'<h2>Leaderboard on this device</h2><table class="gLb"><thead><tr><th>Place</th><th>Number</th><th>Rank</th><th>XP</th></tr></thead><tbody>'+rows.map(function(r,i){return'<tr'+(r.n===me?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+r.n+'</td><td>'+esc(rankOf(r.xp).name)+'</td><td>'+r.xp+'</td></tr>'}).join('')+'</tbody></table>'}
+function startBoard(){var v=document.getElementById('vStart');if(!v)return;var b=document.getElementById('gStart');if(!b){b=document.createElement('div');b.id='gStart';b.className='wrap';v.appendChild(b)}b.innerHTML=boardHTML(0)}
+function trophies(p,n){var r=rankOf(p.xp);
  var head='<h2>Your rank</h2><p class="gRank"><b>'+esc(r.name)+'</b> &middot; '+p.xp+' XP'+(r.to?' &middot; '+(r.to-p.xp)+' XP to '+esc(r.next):' &middot; top rank')+'</p>';
  var list=BADGES.map(function(b){var got=p.badges[b[0]];return'<li class="gB'+(got?' got':'')+'"><b>'+esc(b[1])+'</b><span>'+esc(b[2])+'</span><i>'+(got?'Earned':'Locked')+'</i></li>'}).join('');
  if(r.reward)head+='<p>Your reward: <b>'+esc(r.reward)+'</b>. Show this screen to your teacher.</p>';if(r.nextReward)head+='<p>Next reward at '+esc(r.next)+': '+esc(r.nextReward)+'</p>';
- return head+questHTML(p)+'<h2>Badges</h2><ul class="gBadges">'+list+'</ul>'}
+ head+='<p>Rank code for the class board: <b class="gCode">'+rankCode(n,p.xp)+'</b>. Copy it onto your paper sheet with your progress code.</p>';
+ return head+questHTML(p)+boardHTML(n)+'<h2>Badges</h2><ul class="gBadges">'+list+'</ul>'}
 
 // Rank and XP bar in the top bar.
 function hud(S){var bar=document.getElementById('bar');if(!bar)return;var h=document.getElementById('gHud');
- if(!S||S.demo){if(h)h.hidden=true;return}
+ if(!S||S.demo){if(h)h.hidden=true;if(!S)startBoard();return}
  if(!h){h=document.createElement('span');h.id='gHud';var out=document.getElementById('out');bar.insertBefore(h,out||null)}
  var p=player(load(),S.n),r=rankOf(p.xp),pct=r.to?Math.round((p.xp-r.from)/(r.to-r.from)*100):100,key=r.name+'|'+p.xp;
  h.hidden=false;if(h.dataset.k===key)return;h.dataset.k=key;
@@ -117,10 +125,11 @@ var css=document.createElement('style');css.textContent=
  '.gT-badge{border-left-color:#56ccf2}.gT span{font-weight:400;font-size:14px}'+
  '@keyframes gIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}'+
  '@media (prefers-reduced-motion:reduce){.gT{animation:none}}'+
+ '.gLb{border-collapse:collapse;min-width:280px}.gLb th,.gLb td{text-align:left;padding:4px 12px 4px 0;border-bottom:1px solid #dcdde0}.gLb tr.me{font-weight:700;background:#fff3cd;color:#17171a}.gCode{font-family:monospace;font-size:18px;letter-spacing:1px}#gStart{padding-bottom:24px}'+
  '#gEnd{margin-top:20px}#gEnd h2{margin-top:18px}.gRank{font-size:18px}.gBadges{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}'+
  '.gB{border:1px solid #c9cbd0;border-radius:8px;padding:8px 10px;opacity:.55}.gB.got{opacity:1;border-color:#f2c94c;border-width:2px}'+
  '.gB b,.gB span,.gB i{display:block}.gB span{font-size:14px}.gB i{font-size:13px;font-style:normal;margin-top:4px}';
 document.head.appendChild(css);
 
-window.CDG={onTask:onTask,onEnd:onEnd,hud:hud,rankOf:rankOf,_load:load};
+window.CDG={chk:chk,onTask:onTask,onEnd:onEnd,hud:hud,rankOf:rankOf,_load:load};
 })();
