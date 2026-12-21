@@ -207,7 +207,22 @@
     }, function (e) { setMsg('Lost the live connection: ' + errText(e), 1); }));
     if (st.teacher) st.unsub.push(clinicRef().collection('members').onSnapshot(function (qs) { st.members = qs.docs.map(function (d) { return Object.assign({ uid: d.id }, d.data()); }); if (st.view === 'board') renderBoard(); }));
   }
+  // Auto Dr. Patel: sign any chart that reaches the provider stage with the patient's planned answer.
+  var autoBusy = {};
+  function autoSign(v) {
+    var c = caseOf(v); if (!c || !c.plan || autoBusy[v.id]) return Promise.resolve(false);
+    var p = c.plan, sec = { dx: p.dx, em: p.em, note: p.note || '', orders: (p.orders || []).slice(), referral: p.referral || 'None', follow: p.follow, auto: true, by: uid, num: 'teacher', at: Date.now() };
+    if (p.rx && p.rx.drug) sec.rx = p.rx;
+    var next = sec.orders.length ? 'orders' : 'checkout';
+    autoBusy[v.id] = 1;
+    return visitRef(v.id).update({ provider: sec, stage: next, stageAt: Date.now(), updatedAt: Date.now() }).then(function () { delete autoBusy[v.id]; return true; }, function (e) { delete autoBusy[v.id]; setMsg('Could not auto-fill ' + nameOf(v) + ': ' + errText(e), 1); return false; });
+  }
+  function runAutoDoc() {
+    if (!st.teacher || !st.autoDoc) return;
+    Object.values(st.visits).forEach(function (v) { if (v.stage === 'roomed' && v.caseId !== 'blank') autoSign(v).then(function (ok) { if (ok) setMsg('Dr. Patel auto-filled ' + nameOf(v) + ' and sent it on.'); }); });
+  }
   function onVisits() {
+    runAutoDoc();
     if (st.view === 'work' && st.open) {
       var v = st.visits[st.open];
       var stillMine = v && (st.teacher ? v.stage === st.openStage : (v.heldBy === uid && v.stage === st.openStage));
@@ -251,7 +266,7 @@
   function cardHtml(v) {
     var m = mins(v.stageAt), slow = v.stage !== 'done' && m >= SLOW_MIN, held = v.heldBy, mine = held === uid, btn = '';
     if (st.teacher) {
-      if (v.stage === 'roomed') btn = '<button type="button" data-act="provider" data-id="' + v.id + '">See patient as Dr. Patel</button>';
+      if (v.stage === 'roomed') btn = '<button type="button" data-act="provider" data-id="' + v.id + '">See patient as Dr. Patel</button>' + (v.caseId !== 'blank' ? '<button type="button" class="quiet" data-act="autodoc" data-id="' + v.id + '">Auto-fill and send on</button>' : '');
       btn += '<button type="button" class="quiet" data-act="view" data-id="' + v.id + '">View chart</button>';
       if (v.stage !== 'scheduled') btn += '<button type="button" class="quiet" data-act="back" data-id="' + v.id + '">Move back a stage</button>';
       if (held) btn += '<button type="button" class="quiet" data-act="release" data-id="' + v.id + '">Free this chart</button>';
@@ -262,6 +277,7 @@
   }
   function act(a, id) {
     var v = st.visits[id]; if (!v) return;
+    if (a === 'autodoc') { autoSign(v).then(function (ok) { if (ok) setMsg(nameOf(v) + ' auto-filled and sent on.'); }); return; }
     if (a === 'take') {
       visitRef(id).update({ heldBy: uid, heldNum: st.me.num }).then(function () { openWork(id, v.stage); }, function () { setMsg('Someone else took ' + nameOf(v) + ' first. Pick another patient.', 1); });
     } else if (a === 'work') openWork(id, v.stage);
@@ -282,6 +298,7 @@
     var c = st.clinic || {};
     return '<div class="tbar card"><button type="button" id="next">Send next patient</button>' +
       '<label class="inl" for="auto">Auto arrival</label><select id="auto" class="inl"><option value="0">Off</option><option value="3">Every 3 min</option><option value="5">Every 5 min</option><option value="8">Every 8 min</option></select>' +
+      '<label class="inl" for="autoDoc">Dr. Patel</label><select id="autoDoc" class="inl"><option value="0">I see each patient</option><option value="1">Auto-fill every chart</option></select>' +
       '<button type="button" class="quiet" id="mkP">Create a patient character</button>' +
       '<button type="button" class="quiet" id="paperB">Print paperwork</button>' +
       '<button type="button" class="quiet" id="blank">Blank visit (role play)</button>' +
@@ -290,6 +307,8 @@
   }
   function wireTeacherBar() {
     $('next').addEventListener('click', function () { sendPatient(); });
+    $('autoDoc').value = st.autoDoc ? '1' : '0';
+    $('autoDoc').addEventListener('change', function () { st.autoDoc = this.value === '1'; setMsg(st.autoDoc ? 'Dr. Patel will auto-fill each chart with its planned diagnosis and orders. Role-play visits still need you.' : 'You will see each patient as Dr. Patel.'); runAutoDoc(); });
     $('mkP').addEventListener('click', function () { st.editFrom = null; st.view = 'editor'; render(); });
     $('paperB').addEventListener('click', function () { openPaperwork(null); });
     $('auto').value = String(st.autoMin || 0);
@@ -374,7 +393,7 @@
     out += '<dl class="sum"><dt>On file</dt><dd>' + (ch.plan ? esc([ch.phone, ch.addr, ch.plan + (ch.member ? ' ' + ch.member : '')].filter(Boolean).join(' · ')) : 'New patient: name and date of birth only.') + '</dd>';
     if (ci) out += '<dt>Check-in' + by(ci) + '</dt><dd>' + esc([ci.first ? ci.first + ' ' + (ci.last || '') + ', born ' + (ci.dob || '?') : '', ci.phone, ci.addr, ci.plan + ' ' + (ci.member || ''), ci.copay !== undefined && ci.copay !== '' ? 'Paid $' + ci.copay : ''].filter(Boolean).join(' · ')) + '</dd>';
     if (ro) out += '<dt>Rooming' + by(ro) + '</dt><dd>' + esc(ro.cc || '') + '<br>Allergies: ' + esc(ro.allergy || '-') + ' · Meds: ' + esc(ro.meds || '-') + '<br>T ' + esc(ro.temp || '-') + ' · P ' + esc(ro.pulse || '-') + ' · R ' + esc(ro.resp || '-') + ' · BP ' + esc((ro.sys || '-') + '/' + (ro.dia || '-')) + ' · SpO2 ' + esc(ro.spo2 || '-') + ' · Wt ' + esc(ro.wt || '-') + ' · Pain ' + esc(ro.pain || '-') + (ro.flags && ro.flags.length ? '<br><b class="flag">Flagged for Dr. Patel: ' + esc(ro.flags.join(', ')) + '</b>' : '') + '</dd>';
-    if (pr) out += '<dt>Dr. Patel</dt><dd>' + esc(dxName(pr.dx)) + (full || st.teacher ? ' (' + esc(pr.dx || '') + ')' : '') + '<br>' + esc(pr.note || '') + '<br>Orders: ' + esc(((pr.orders || []).map(function (k) { return L.ORDERS[k].name; }).join(', ')) || 'none in office') + '<br>Referral: ' + esc(pr.referral || 'None') + ' · Follow-up: ' + esc(pr.follow || '-') + '</dd>';
+    if (pr) out += '<dt>Dr. Patel' + (pr.auto ? ' (auto-filled)' : '') + '</dt><dd>Diagnosis: ' + esc(dxName(pr.dx)) + ' (' + esc(pr.dx || '') + ')<br>Visit level: ' + esc(pr.em || '-') + ' ' + esc(((L.EM.find(function (e) { return e[0] === pr.em; }) || [])[1]) || '') + '<br>' + esc(pr.note || '') + '<br>Orders: ' + esc(((pr.orders || []).map(function (k) { return L.ORDERS[k].name; }).join(', ')) || 'none in office') + '<br>Referral: ' + esc(pr.referral || 'None') + ' · Follow-up: ' + esc(pr.follow || '-') + '</dd>';
     if (ow) out += '<dt>Orders done' + by(ow) + '</dt><dd>' + esc(Object.keys(ow.res || {}).map(function (k) { return L.ORDERS[k].name + ': ' + ow.res[k]; }).join(' · ')) + '</dd>';
     if (co) out += '<dt>Checkout' + by(co) + '</dt><dd>' + esc([co.icd, (co.cpt || []).join(', '), 'Follow-up ' + (co.follow || '-'), co.referral && co.referral !== 'None' ? 'Referral sent: ' + co.referral : ''].filter(Boolean).join(' · ')) + '</dd>';
     out += '</dl>';
@@ -499,7 +518,7 @@
       var c = caseOf(v);
       return '<form class="card" id="wf"><h2>Dr. Patel: assessment and orders</h2>' +
         (c ? '<button type="button" class="quiet" id="sugg">Use the suggested plan</button>' : '') +
-        select('dx', 'Diagnosis (ICD-10-CM)', L.DX) + select('em', 'Visit level (for your answer key)', L.EM) +
+        select('dx', 'Diagnosis (ICD-10-CM)', L.DX) + select('em', 'Visit level (E/M code for checkout to bill)', L.EM) +
         '<label for="f_note">Assessment and plan note</label><textarea id="f_note" data-f="note" rows="3"></textarea>' +
         checks('orders', 'In-office orders for the clinical MA', Object.keys(L.ORDERS).map(function (k) { return [k, L.ORDERS[k].name + ' (' + L.ORDERS[k].code + ')']; })) +
         select('referral', 'Referral or send-out', L.REFERRALS) + select('follow', 'Follow-up', L.FOLLOWUPS) +
@@ -544,8 +563,10 @@
   };
   var CPTS = function () { var a = L.EM.map(function (e) { return [e[0], e[0] + ' ' + e[1]]; }); Object.keys(L.ORDERS).forEach(function (k) { var o = L.ORDERS[k]; a.push([o.code, o.code + ' ' + o.name]); if (o.supply) a.push([o.supply, o.supply + ' Albuterol, inhalation solution, per 1 mg (HCPCS)']); }); a.push(['36415', '36415 Routine venipuncture']); a.push(['90471', '90471 Immunization administration']); return a; };
   FORMS.checkout = {
-    html: function () {
-      return '<form class="card" id="wf"><h2>Checkout</h2><p class="small">Use Dr. Patel\'s note in the chart to code the visit and book the follow-up.</p>' +
+    html: function (v) {
+      var pr = (v && v.provider) || {};
+      return '<form class="card" id="wf"><h2>Checkout</h2><p class="small">Use Dr. Patel\'s note to code the visit and book the follow-up.</p>' +
+        '<div class="sbill"><b>From Dr. Patel</b><br>Diagnosis: ' + esc(dxName(pr.dx)) + ' (' + esc(pr.dx || '-') + ')<br>Visit level: ' + esc(pr.em || '-') + ' ' + esc(((L.EM.find(function (e) { return e[0] === pr.em; }) || [])[1]) || '') + '<br>Done in the office: ' + esc(((pr.orders || []).map(function (k) { return L.ORDERS[k].name; }).join(', ')) || 'nothing') + '<br>Follow-up: ' + esc(pr.follow || '-') + ' · Referral: ' + esc(pr.referral || 'None') + '</div>' +
         '<details class="book"><summary>ICD-10-CM code book</summary><input id="cbq" placeholder="Search a word, like throat"><ul id="cbl"></ul></details>' +
         field('icd', 'Diagnosis code (ICD-10-CM)', 'autocomplete="off"') +
         checks('cpt', 'Procedure and supply codes to bill (CPT and HCPCS)', CPTS()) +

@@ -34,16 +34,15 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   for (const k in vit) await RM.fill('#f_' + k, vit[k]);
   await RM.check('[data-f=flags][value=Temperature]'); await RM.check('[data-f=flags][value=Pain]');
   await RM.click('#hand'); await RM.waitForSelector('#board'); await RM.waitForTimeout(600); console.log('rm:', await RM.textContent('#msg'));
-  await T.waitForSelector('[data-act=provider]'); await T.click('[data-act=provider]'); await T.waitForSelector('#sugg'); await T.click('#sugg');
-  await T.screenshot({ path: '/tmp/provider.png', fullPage: true });
-  await T.click('#hand'); await T.waitForSelector('#board'); await T.waitForTimeout(600); console.log('teacher:', await T.textContent('#msg'));
+  // Teacher uses Auto-fill instead of writing the provider part.
+  await T.selectOption('#autoDoc', '1'); await T.waitForTimeout(1500); console.log('teacher:', await T.textContent('#msg'));
   await MA.waitForSelector('[data-act=take]'); await MA.click('[data-act=take]'); await MA.waitForSelector('#wf');
   const labels = await MA.$$eval('[data-f=steps_strep]', els => els.map(e => [e.value, e.parentElement.textContent.trim()]));
   const good = ['Check the order', 'Wash hands', 'Swab the back', 'Run the test', 'Record the result'];
   for (const [v, t] of labels) if (good.some(g => t.startsWith(g))) await MA.check(`[data-f=steps_strep][value=${v}]`);
   await MA.click('[data-ask=run_strep]'); await MA.selectOption('#f_res_strep', 'Positive');
   await MA.click('#hand'); await MA.waitForSelector('#board'); await MA.waitForTimeout(600); console.log('ma:', await MA.textContent('#msg'));
-  await CO.waitForSelector('[data-act=take]'); await CO.click('[data-act=take]'); await CO.waitForSelector('#wf');
+  await CO.waitForSelector('[data-act=take]'); await CO.click('[data-act=take]'); await CO.waitForSelector('#wf'); console.log('superbill:', await CO.textContent('.sbill'));
   await CO.fill('#f_icd', 'J02.0'); await CO.check('[data-f=cpt][value="99213"]'); await CO.check('[data-f=cpt][value="87880"]');
   await CO.selectOption('#f_follow', 'As needed'); await CO.selectOption('#f_referral', 'None'); await CO.check('[data-f=avs]');
   await CO.screenshot({ path: '/tmp/checkout.png', fullPage: true });
