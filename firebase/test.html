@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live clinic connection test</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:32px auto;padding:0 16px;color:#17171a}
+  h1{font-size:24px}
+  ol{padding-left:20px}
+  li{margin:8px 0}
+  .ok{color:#1e6b2a;font-weight:600}
+  .bad{color:#a31515;font-weight:600}
+  .wait{color:#666}
+  #sum{font-size:20px;font-weight:700;padding:12px 16px;border-radius:10px;background:#eee}
+  #sum.ok{background:#e3f5e1}
+  #sum.bad{background:#fde2e2}
+  code{background:#f3f3f3;padding:1px 4px;border-radius:4px}
+  .small{font-size:14px;color:#444}
+</style>
+</head>
+<body>
+<h1>Live clinic connection test</h1>
+<p>Open this page on a school Chromebook, on the school network. It checks that the live clinic can reach Firebase. It stores nothing about you, only a test timestamp under an anonymous ID, and deletes it at the end.</p>
+<p id="sum" class="wait" role="status">Testing...</p>
+<ol id="steps"></ol>
+<p class="small">Send Ken a photo of this page if any line is red.</p>
+<script src="config.js"></script>
+<script>
+(function () {
+  var SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  var list = document.getElementById('steps'), sum = document.getElementById('sum');
+  function step(text) {
+    var li = document.createElement('li');
+    li.innerHTML = '<span class="wait">Checking</span> ' + text;
+    list.appendChild(li);
+    return {
+      ok: function (extra) { li.innerHTML = '<span class="ok">OK</span> ' + text + (extra ? ' <span class="small">(' + extra + ')</span>' : ''); },
+      bad: function (why) { li.innerHTML = '<span class="bad">Failed</span> ' + text + '<br><span class="small">' + String(why).replace(/</g, '&lt;') + '</span>'; }
+    };
+  }
+  function load(src) {
+    return new Promise(function (ok, bad) {
+      var s = document.createElement('script');
+      s.src = SDK + src; s.onload = ok; s.onerror = function () { bad(new Error('Could not load ' + SDK + src + ' (blocked by the network?)')); };
+      document.head.appendChild(s);
+    });
+  }
+  function timeout(p, ms, what) {
+    return Promise.race([p, new Promise(function (_, bad) { setTimeout(function () { bad(new Error(what + ' took longer than ' + ms / 1000 + ' seconds (blocked by the network?)')); }, ms); })]);
+  }
+  function fail(s, e) {
+    s.bad(e && (e.code ? e.code + ': ' : '') + (e && e.message || e));
+    sum.className = 'bad';
+    sum.textContent = 'Not connected. The live clinic will not work on this device or network yet.';
+  }
+  var cfg = window.FIREBASE_CONFIG;
+  var s0 = step('Firebase settings found in config.js');
+  if (!cfg) { fail(s0, 'firebase/config.js is missing or empty'); return; }
+  s0.ok(cfg.projectId);
+  var s1 = step('Firebase code loads from www.gstatic.com');
+  load('firebase-app-compat.js')
+    .then(function () { return load('firebase-auth-compat.js'); })
+    .then(function () { return load('firebase-firestore-compat.js'); })
+    .then(function () {
+      s1.ok();
+      firebase.initializeApp(cfg);
+      var s2 = step('Anonymous sign-in (identitytoolkit.googleapis.com)');
+      return timeout(firebase.auth().signInAnonymously(), 15000, 'Sign-in').then(function (c) {
+        s2.ok('anonymous ID ' + c.user.uid.slice(0, 6) + '...');
+        return c.user.uid;
+      }, function (e) { fail(s2, e); throw null; });
+    }, function (e) { fail(s1, e); throw null; })
+    .then(function (uid) {
+      var db = firebase.firestore();
+      db.settings({ experimentalAutoDetectLongPolling: true });
+      var ref = db.collection('students').doc(uid).collection('records').doc('ping');
+      var s3 = step('Save to the database (firestore.googleapis.com)');
+      var stamp = Date.now();
+      return timeout(ref.set({ ping: stamp }), 15000, 'Saving').then(function () {
+        s3.ok();
+        var s4 = step('Live updates arrive (the part the clinic board needs)');
+        return timeout(new Promise(function (ok, bad) {
+          var stop = ref.onSnapshot(function (snap) {
+            if (snap.exists && snap.data().ping === stamp + 1) { stop(); ok(); }
+          }, bad);
+          setTimeout(function () { ref.set({ ping: stamp + 1 }); }, 500);
+        }), 15000, 'Live update').then(function () {
+          s4.ok();
+          return ref.delete().catch(function () {}).then(function () {
+            return firebase.auth().currentUser.delete().catch(function () {});
+          }).then(function () {
+            sum.className = 'ok';
+            sum.textContent = 'Connected. The live clinic will work on this device and network.';
+          });
+        }, function (e) { fail(s4, e); });
+      }, function (e) { fail(s3, e); });
+    })
+    .catch(function () {});
+})();
+</script>
+</body>
+</html>
