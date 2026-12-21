@@ -29,6 +29,13 @@ service cloud.firestore {
         && myEmail() is string
         && exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower()));
     }
+    // Students sign in with Google too. Only accounts from the school's email domains
+    // (config/school.domains, set in the Firebase console) can join a clinic.
+    function isStudent() {
+      return signedIn() && request.auth.token.email_verified == true
+        && myEmail() is string
+        && myEmail().lower().split('@')[1] in get(/databases/$(database)/documents/config/school).data.domains;
+    }
     match /teacherEmails/{email} {
       allow get: if signedIn() && myEmail() is string && myEmail().lower() == email;
       allow list: if isTeacher();
@@ -48,6 +55,8 @@ service cloud.firestore {
       allow read: if isMember() || ownsClinic();
       // A teacher can list their own clinics to come back to them.
       allow list: if isTeacher() && resource.data.teacherUid == me();
+      // Signed-in students and teachers can see which clinics are open to join.
+      allow list: if (isStudent() || isTeacher()) && resource.data.open == true;
       // Lets a teacher check that a new code is free. Reveals nothing about real clinics.
       allow get: if signedIn() && resource == null;
       allow create: if isTeacher() && request.resource.data.teacherUid == me()
@@ -57,11 +66,13 @@ service cloud.firestore {
       // Students join by writing their own member document.
       match /members/{uid} {
         allow read: if isMember() || ownsClinic();
-        allow create, update: if signedIn() && me() == uid
+        // num is the student's name as shown on the board and in scores.
+        allow create, update: if (isStudent() || isTeacher()) && me() == uid
           && exists(/databases/$(database)/documents/clinics/$(code))
           && clinic().open == true
-          && request.resource.data.keys().hasOnly(['num', 'role', 'at'])
-          && request.resource.data.num is string && request.resource.data.num.size() <= 12
+          && request.resource.data.keys().hasOnly(['num', 'role', 'at', 'email'])
+          && request.resource.data.email == myEmail().lower()
+          && request.resource.data.num is string && request.resource.data.num.size() > 0 && request.resource.data.num.size() <= 40
           && request.resource.data.role in ['frontdesk', 'rooming', 'orders', 'checkout', 'any', 'patient'];
         allow delete: if (signedIn() && me() == uid) || ownsClinic();
       }

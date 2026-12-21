@@ -66,59 +66,62 @@
   // ---------- start screen ----------
   function viewStart() {
     var saved = {}; try { saved = JSON.parse(localStorage.getItem('liveclinic') || '{}'); } catch (e) {}
-    var teach = Q.has('teacher');
+    var g = gUser();
     app.innerHTML =
       '<h1>Live clinic</h1><p class="lead">The whole class runs one clinic together. Each patient\'s chart moves from the front desk to rooming, to Dr. Patel, to in-office orders, to checkout, and shows up on everyone\'s screen as it moves.</p>' +
       '<p id="msg" class="msg" role="status"></p>' +
-      '<div class="two">' +
-      (teach ? '' :
-      '<form id="joinF" class="card"><h2>Join as a student</h2>' +
-      '<label for="jc">Clinic code from your teacher</label><input id="jc" autocomplete="off" maxlength="8" style="text-transform:uppercase" value="' + esc(saved.code || '') + '" required>' +
-      '<label for="jn">Your student number</label><input id="jn" inputmode="numeric" maxlength="12" value="' + esc(saved.num || '') + '" required>' +
+      (!g ? '<div class="card signin"><h2>Sign in</h2><p class="small">Students and teachers: sign in with your school Google account.</p><button type="button" id="gIn">Sign in with Google</button></div>' :
+      '<p class="small">Signed in as <b>' + esc(g.displayName || g.email) + '</b> (' + esc(g.email) + ') · <button type="button" class="link" id="gOut">Sign out</button></p>' +
+      '<div class="two"><div class="card" id="joinF"><h2>Join a clinic</h2>' +
       '<label for="jr">Your job right now</label><select id="jr">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (saved.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
-      '<button>Join the clinic</button><p class="small">Use your student number only. Never type a real patient\'s name or information.</p></form>') +
-      teacherCard() + '</div>' +
+      '<h3>Open clinics</h3><div id="openList"><p class="small">Loading...</p></div>' +
+      '<p class="small">Never type a real patient\'s name or information.</p></div>' +
+      '<div class="card" id="teachF" hidden><h2>Teacher</h2><p class="small">You play Dr. Patel.</p><div id="tArea"></div></div></div>') +
       '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="tutorial.html">How the live clinic works</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
-    if ($('joinF')) $('joinF').addEventListener('submit', function (e) { e.preventDefault(); join($('jc').value.trim().toUpperCase(), $('jn').value.trim(), $('jr').value); });
-    wireTeacherCard();
-    if (st.msg) setMsg(st.msg.text, st.msg.bad);
-  }
-  function remember(o) { var s = {}; try { s = JSON.parse(localStorage.getItem('liveclinic') || '{}'); } catch (e) {} Object.assign(s, o); try { localStorage.setItem('liveclinic', JSON.stringify(s)); } catch (e) {} }
-
-  function join(code, num, role) {
-    if (!/^[A-Z0-9]{4,8}$/.test(code)) return setMsg('Check the clinic code.', 1);
-    if (!/^\d{1,12}$/.test(num)) return setMsg('Use your student number, digits only.', 1);
-    setMsg('Joining...');
-    clinicRef(code).collection('members').doc(uid).set({ num: num, role: role, at: Date.now() }).then(function () {
-      st.code = code; st.me = { num: num, role: role }; st.teacher = false; remember({ code: code, num: num, role: role });
-      listen();
-    }).catch(function (e) { setMsg(e && e.code === 'permission-denied' ? 'No open clinic has that code. Check it with your teacher.' : 'Could not join: ' + errText(e), 1); });
-  }
-
-  // ---------- teacher sign-in (Google) ----------
-  // A teacher is a Google account whose email is listed in Firestore teacherEmails (see firebase/README.md).
-  function gUser() { var u = auth && auth.currentUser; return u && !u.isAnonymous && u.email ? u : null; }
-  function teacherCard() {
-    var g = gUser();
-    if (!g) return '<div class="card" id="teachF"><h2>Teacher</h2><p class="small">Sign in with your school Google account to start a clinic or go back to one. You play Dr. Patel.</p>' +
-      '<button type="button" id="gIn">Sign in with Google</button></div>';
-    return '<div class="card" id="teachF"><h2>Teacher</h2><p class="small">Signed in as <b>' + esc(g.email) + '</b> · <button type="button" class="link" id="gOut">Sign out</button></p>' +
-      '<div id="tArea"><p class="small">Checking...</p></div></div>';
-  }
-  function wireTeacherCard() {
     if ($('gIn')) $('gIn').addEventListener('click', googleIn);
     if ($('gOut')) $('gOut').addEventListener('click', function () {
       setMsg('Signing out...');
       auth.signOut().then(function () { return auth.signInAnonymously(); }).then(function (u) { uid = u.user.uid; st.teacherOk = false; setMsg(''); render(); }, function (e) { setMsg(errText(e), 1); });
     });
-    if (gUser()) loadTeacherArea();
+    if (g) { loadOpenClinics(saved); loadTeacherArea(); }
+    if (st.msg) setMsg(st.msg.text, st.msg.bad);
   }
+  function remember(o) { var s = {}; try { s = JSON.parse(localStorage.getItem('liveclinic') || '{}'); } catch (e) {} Object.assign(s, o); try { localStorage.setItem('liveclinic', JSON.stringify(s)); } catch (e) {} }
+  function myEmail() { var g = gUser(); return g ? g.email.toLowerCase() : ''; }
+  function myName() { var g = gUser(); return ((g && (g.displayName || g.email.split('@')[0])) || '').trim().slice(0, 40); }
+  function loadOpenClinics(saved) {
+    db.collection('clinics').where('open', '==', true).get().then(function (qs) {
+      var rows = qs.docs.map(function (d) { return Object.assign({ code: d.id }, d.data()); }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      var l = $('openList'); if (!l) return;
+      l.innerHTML = rows.length ? '<ul class="clist">' + rows.map(function (c) {
+        return '<li><button type="button" data-join="' + esc(c.code) + '"' + (c.code === saved.code ? '' : ' class="quiet"') + '>Join ' + esc(c.teacherName || 'clinic') + ' · ' + esc(c.code) + '</button> <span class="small">started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></li>';
+      }).join('') + '</ul><button type="button" class="link small" id="reList">Refresh the list</button>' : '<p class="small">No clinic is open yet. Wait for your teacher to start one, then <button type="button" class="link" id="reList">refresh the list</button>.</p>';
+      l.querySelectorAll('[data-join]').forEach(function (b) { b.addEventListener('click', function () { join(b.getAttribute('data-join'), $('jr').value); }); });
+      if ($('reList')) $('reList').addEventListener('click', function () { l.innerHTML = '<p class="small">Loading...</p>'; loadOpenClinics(saved); });
+    }, function (e) {
+      var l = $('openList'); if (!l) return;
+      l.innerHTML = '<p class="msg bad">' + (e && e.code === 'permission-denied' ? esc(myEmail()) + ' is not a school account. Sign out and sign in with your school Google account.' : 'Could not load clinics: ' + esc(errText(e))) + '</p>';
+    });
+  }
+
+  function join(code, role) {
+    var num = myName();
+    setMsg('Joining...');
+    clinicRef(code).collection('members').doc(uid).set({ num: num, role: role, at: Date.now(), email: myEmail() }).then(function () {
+      st.code = code; st.me = { num: num, role: role }; st.teacher = false; remember({ code: code, role: role });
+      listen();
+    }).catch(function (e) { setMsg(e && e.code === 'permission-denied' ? 'Could not join. The clinic may be closed, or this is not a school account.' : 'Could not join: ' + errText(e), 1); });
+  }
+
+  // ---------- teacher sign-in (Google) ----------
+  // A teacher is a Google account whose email is listed in Firestore teacherEmails (see firebase/README.md).
+  function gUser() { var u = auth && auth.currentUser; return u && !u.isAnonymous && u.email ? u : null; }
   function googleIn() {
     setMsg('Opening Google sign-in...');
     var p;
     if (Q.get('emu') && Q.get('temail')) {
       // Local testing only: the Auth emulator accepts a made-up Google token.
-      p = auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'g-' + Q.get('temail'), email: Q.get('temail'), email_verified: true })));
+      p = auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'g-' + Q.get('temail'), email: Q.get('temail'), email_verified: true, name: Q.get('tname') || '' })));
     } else {
       var prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' });
       p = auth.signInWithPopup(prov);
@@ -139,7 +142,8 @@
     isListedTeacher().then(function (ok) {
       st.teacherOk = ok;
       var el = $('tArea'); if (!el) return;
-      if (!ok) { el.innerHTML = '<p class="msg bad">' + esc(gUser().email) + ' is not on the teacher list. Ask a teacher who already uses the live clinic to add you, or add it in Firebase (Firestore > teacherEmails).</p>'; return; }
+      if (!ok) return;
+      $('teachF').hidden = false;
       el.innerHTML = '<button type="button" id="tNew">Start a new clinic</button><h3>Your clinics</h3><div id="tList"><p class="small">Loading...</p></div>' +
         '<details><summary>Add another teacher</summary><label for="tAdd">Their Google email</label><input id="tAdd" type="email" autocomplete="off"><button type="button" class="quiet" id="tAddB">Add teacher</button></details>';
       $('tNew').addEventListener('click', function () { teacherStart(null); });
@@ -181,7 +185,7 @@
     return clinicRef(c).get().then(function (d) { return d.exists; }, function () { return true; }).then(function (taken) {
       if (taken) { if (tries > 0) return makeClinic(tries - 1); throw new Error('Could not make a code. Try again.'); }
       var now = Date.now();
-      return clinicRef(c).set({ teacherUid: uid, open: true, createdAt: now, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5), next: 0, title: 'Patel Family Medicine' }).then(function () {
+      return clinicRef(c).set({ teacherUid: uid, teacherName: myName(), open: true, createdAt: now, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5), next: 0, title: 'Patel Family Medicine' }).then(function () {
         st.code = c; remember({ tcode: c }); listen();
       });
     });
@@ -223,10 +227,10 @@
     if (st.view === 'scores') return viewScores();
     if (st.view === 'actor') return viewActor();
     if (st.view === 'editor') return viewEditor();
-    app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">' + (st.teacher ? 'You are Dr. Patel. Students join with code <b>' + esc(st.code) + '</b>.' : 'Student ' + esc(st.me.num) + ' · <label class="inl" for="rr">Job</label> <select id="rr" class="inl">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (st.me.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') + '</p></div>' +
+    app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">' + (st.teacher ? 'You are Dr. Patel. Students join with code <b>' + esc(st.code) + '</b>.' : esc(st.me.num) + ' · <label class="inl" for="rr">Job</label> <select id="rr" class="inl">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (st.me.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') + '</p></div>' +
       '<div class="row"><button type="button" class="quiet" id="toScores">' + (st.teacher ? 'Class scores' : 'My scores') + '</button><button type="button" class="quiet" id="leave">' + (st.teacher ? 'All my clinics' : 'Leave') + '</button></div></div>' +
       (st.teacher ? teacherBar() : '') + '<p id="msg" class="msg" role="status"></p><div id="board" class="board"></div>';
-    if ($('rr')) $('rr').addEventListener('change', function () { var r = this.value; clinicRef().collection('members').doc(uid).set({ num: st.me.num, role: r, at: Date.now() }).then(function () { st.me.role = r; remember({ role: r }); renderBoard(); }, function (e) { setMsg('Could not change job: ' + errText(e), 1); }); });
+    if ($('rr')) $('rr').addEventListener('change', function () { var r = this.value; clinicRef().collection('members').doc(uid).set({ num: st.me.num, role: r, at: Date.now(), email: myEmail() }).then(function () { st.me.role = r; remember({ role: r }); renderBoard(); }, function (e) { setMsg('Could not change job: ' + errText(e), 1); }); });
     $('toScores').addEventListener('click', function () { st.view = 'scores'; render(); });
     $('leave').addEventListener('click', function () { st.unsub.forEach(function (f) { f(); }); st.unsub = []; clearInterval(autoTimer); autoTimer = null; st.autoMin = 0; st.teacher = false; st.code = ''; st.visits = {}; st.view = 'start'; st.msg = ''; render(); });
     if (st.teacher) wireTeacherBar();
@@ -254,7 +258,7 @@
     } else if (mine) btn = '<button type="button" data-act="work" data-id="' + v.id + '">Keep working</button>';
     else if (!held && roleOk(v.stage)) btn = '<button type="button" data-act="take" data-id="' + v.id + '">Take this patient</button>';
     return '<article class="pc' + (slow ? ' slow' : '') + (mine ? ' mine' : '') + '"><b>' + esc(nameOf(v)) + '</b><span class="small">Born ' + esc(v.chart && v.chart.dob || '-') + (v.caseId === 'blank' ? ' · role play' : '') + (v.actorUid ? ' · live patient, ' + (v.newPt ? 'new' : 'established') : '') + '</span>' +
-      '<span class="small">' + (v.stage === 'done' ? 'Visit closed' : m + ' min here') + (held ? ' · with student ' + esc(v.heldNum) : '') + '</span>' + (btn ? '<div class="row">' + btn + '</div>' : '') + '</article>';
+      '<span class="small">' + (v.stage === 'done' ? 'Visit closed' : m + ' min here') + (held ? ' · with ' + esc(v.heldNum) : '') + '</span>' + (btn ? '<div class="row">' + btn + '</div>' : '') + '</article>';
   }
   function act(a, id) {
     var v = st.visits[id]; if (!v) return;
@@ -377,11 +381,11 @@
     if (full) out += scoreList(v);
     return out;
   }
-  function by(sec) { return sec && sec.num ? ' <span class="small">(student ' + esc(sec.num) + (sec.score ? ', ' + sec.score.got + '/' + sec.score.of : '') + ')</span>' : ''; }
+  function by(sec) { return sec && sec.num ? ' <span class="small">(' + esc(sec.num) + (sec.score ? ', ' + sec.score.got + '/' + sec.score.of : '') + ')</span>' : ''; }
   function dxName(code) { var d = L.DX.find(function (x) { return x[0] === code; }); return d ? d[1] : (code || ''); }
   function scoreList(v) {
     return ['checkin', 'rooming', 'orderwork', 'checkout'].filter(function (k) { return v[k] && v[k].score; }).map(function (k) {
-      var s = v[k].score; return '<h3>' + { checkin: 'Check-in', rooming: 'Rooming', orderwork: 'Orders', checkout: 'Checkout' }[k] + ': ' + s.got + ' of ' + s.of + ' (student ' + esc(v[k].num) + (v[k].hints ? ', ' + v[k].hints + ' hint' + (v[k].hints > 1 ? 's' : '') : '') + ')</h3><ul class="items">' + s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul>';
+      var s = v[k].score; return '<h3>' + { checkin: 'Check-in', rooming: 'Rooming', orderwork: 'Orders', checkout: 'Checkout' }[k] + ': ' + s.got + ' of ' + s.of + ' (' + esc(v[k].num) + (v[k].hints ? ', ' + v[k].hints + ' hint' + (v[k].hints > 1 ? 's' : '') : '') + ')</h3><ul class="items">' + s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul>';
     }).join('');
   }
 
@@ -625,7 +629,7 @@
       var by = {}; rows.forEach(function (r) { var b = by[r.num] = by[r.num] || { got: 0, of: 0, n: 0 }; b.got += r.s.got; b.of += r.s.of; b.n++; });
       h += '<table class="tbl"><thead><tr><th>Student</th><th>Stages done</th><th>Points</th><th>Percent</th></tr></thead><tbody>' + Object.keys(by).sort().map(function (n) { var b = by[n]; return '<tr><td>' + esc(n) + '</td><td>' + b.n + '</td><td>' + b.got + ' of ' + b.of + '</td><td>' + Math.round(100 * b.got / b.of) + '%</td></tr>'; }).join('') + '</tbody></table>';
     }
-    h += rows.length ? rows.map(function (r) { return '<details class="card"><summary><b>' + esc(nameOf(r.v)) + '</b> · ' + lab[r.k] + (st.teacher ? ' · student ' + esc(r.num) : '') + ' · ' + r.s.got + ' of ' + r.s.of + (r.h ? ' · ' + r.h + ' hint' + (r.h > 1 ? 's' : '') : '') + '</summary><ul class="items">' + r.s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul></details>'; }).join('') : '<p>No finished stages yet.</p>';
+    h += rows.length ? rows.map(function (r) { return '<details class="card"><summary><b>' + esc(nameOf(r.v)) + '</b> · ' + lab[r.k] + (st.teacher ? ' · ' + esc(r.num) : '') + ' · ' + r.s.got + ' of ' + r.s.of + (r.h ? ' · ' + r.h + ' hint' + (r.h > 1 ? 's' : '') : '') + '</summary><ul class="items">' + r.s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul></details>'; }).join('') : '<p>No finished stages yet.</p>';
     app.innerHTML = h;
     $('toBoard').addEventListener('click', function () { st.view = 'board'; render(); });
     if ($('csv')) $('csv').addEventListener('click', function () {
@@ -664,13 +668,13 @@
     var ch = persona.chart, chart = isNew ? { first: ch.first, last: ch.last, dob: ch.dob } : ch;
     var doc = { n: 0, caseId: 'custom', personaId: p.id, persona: persona, newPt: isNew, chart: chart, actorUid: p.claimedBy, actorNum: p.claimedNum, stage: 'scheduled', stageAt: now, createdAt: now, heldBy: null, heldNum: null, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5) };
     return clinicRef().collection('visits').add(doc).then(function () { return clinicRef().collection('personas').doc(p.id).update({ sent: true, ready: false }); })
-      .then(function () { setMsg(personaName(p) + ' (student ' + p.claimedNum + ') is at the front desk as ' + (isNew ? 'a new' : 'an established') + ' patient.'); }, function (e) { setMsg('Could not send the patient: ' + errText(e), 1); });
+      .then(function () { setMsg(personaName(p) + ' (' + p.claimedNum + ') is at the front desk as ' + (isNew ? 'a new' : 'an established') + ' patient.'); }, function (e) { setMsg('Could not send the patient: ' + errText(e), 1); });
   }
   function renderActorsPanel() {
     var el = $('actors'); if (!el) return;
     var ps = Object.values(st.personas || {}).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
     var seniors = (st.members || []).filter(function (m) { return m.role === 'patient'; }).length;
-    var stat = function (p) { return p.sent ? 'In the clinic' : p.ready ? 'Ready, waiting to be sent' : p.claimedBy ? 'Student ' + esc(p.claimedNum) + ' is getting ready' : 'Free for a senior to pick'; };
+    var stat = function (p) { return p.sent ? 'In the clinic' : p.ready ? 'Ready, waiting to be sent' : p.claimedBy ? esc(p.claimedNum) + ' is getting ready' : 'Free for a senior to pick'; };
     el.innerHTML = '<details class="card"' + (st.actorsOpen ? ' open' : '') + ' id="actD"><summary><b>Patient actors</b> · ' + seniors + ' senior' + (seniors === 1 ? '' : 's') + ' joined as patients · ' + readyPersonas().length + ' ready</summary>' +
       (ps.length ? '<ul class="items plain">' + ps.map(function (p) { return '<li><b>' + esc(personaName(p)) + '</b> · ' + stat(p) + (p.ready && !p.sent ? ' <button type="button" data-send="' + p.id + '">Send to front desk</button>' : '') + (!p.claimedBy || p.sent ? ' <button type="button" class="quiet" data-del="' + p.id + '">Remove</button>' : ' <button type="button" class="quiet" data-free="' + p.id + '">Take back</button>') + '</li>'; }).join('') + '</ul>' : '<p class="small">No characters yet. Create some, or seniors can pick a built-in patient or make their own.</p>') +
       '<p class="small">Send next patient and auto arrival send ready seniors first, before built-in patients.</p></details>';
@@ -684,7 +688,7 @@
   function myPersona() { return Object.values(st.personas || {}).find(function (p) { return p.claimedBy === uid; }) || null; }
   function myVisit() { return Object.values(st.visits).filter(function (v) { return v.actorUid === uid; }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); })[0] || null; }
   function viewActor() {
-    app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">Student ' + esc(st.me.num) + ' · Patient actor</p></div><div class="row"><button type="button" class="quiet" id="leave">Leave</button></div></div><p id="msg" class="msg" role="status"></p><div id="actor"></div>';
+    app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">' + esc(st.me.num) + ' · Patient actor</p></div><div class="row"><button type="button" class="quiet" id="leave">Leave</button></div></div><p id="msg" class="msg" role="status"></p><div id="actor"></div>';
     $('leave').addEventListener('click', function () { st.unsub.forEach(function (f) { f(); }); st.unsub = []; st.visits = {}; st.view = 'start'; st.msg = ''; render(); });
     if (st.msg) setMsg(st.msg.text, st.msg.bad);
     renderActor();
@@ -708,7 +712,7 @@
       var c = caseOf(v), stage = v.stage, heard = ((v.heard || {})[stage]) || [];
       var lines = (PANEL[stage] || function () { return []; })(c, v);
       var feed = stage === 'roomed' ? '<p>Dr. Patel (your teacher) will come to talk with you.</p>' : !v.heldBy ? '<p>Wait. No student has taken your chart yet.</p>' :
-        '<p>Student ' + esc(v.heldNum) + ' has your chart. When they ask or measure something, tap it and give them the answer. Do not tap anything they did not do.</p>' +
+        '<p>' + esc(v.heldNum) + ' has your chart. When they ask or measure something, tap it and give them the answer. Do not tap anything they did not do.</p>' +
         lines.map(function (l) { var on = heard.indexOf(l[0]) >= 0; return '<div class="ask"><button type="button" class="' + (on ? '' : 'quiet') + '" data-heard="' + l[0] + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Done: ' : '') + esc(l[1].replace(/^Ask /, 'They asked ').replace(/^Take /, 'They took ').replace(/^Count /, 'They counted ').replace(/^Put on /, 'They put on ').replace(/^Measure /, 'They measured ').replace(/^Confirm /, 'They confirmed ').replace(/^Run /, 'They ran ')) + '</button>' + (on ? '<p class="say">Say: ' + l[2] + '</p>' : '') + '</div>'; }).join('');
       el.innerHTML = '<div class="card"><h2>Where you are: ' + esc(stageLabel(stage)) + '</h2>' + feed + '</div>' + characterCard(c);
       el.querySelectorAll('[data-heard]').forEach(function (b) { b.addEventListener('click', function () { var h = Object.assign({}, v.heard || {}); h[stage] = (h[stage] || []).concat([b.dataset.heard]); visitRef(v.id).update({ heard: h }).catch(function (e) { setMsg('Could not save: ' + errText(e), 1); }); }); });

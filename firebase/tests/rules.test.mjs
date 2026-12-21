@@ -14,9 +14,12 @@ beforeEach(async () => {
     const d = c.firestore();
     await setDoc(doc(d, 'teacherEmails/teach@school.org'), { at: 1 });
     await setDoc(doc(d, 'teacherEmails/t2@school.org'), { at: 1 });
+    await setDoc(doc(d, 'config/school'), { domains: ['students.school.org', 'school.org'] });
   });
 });
-const db = uid => env.authenticatedContext(uid).firestore();
+// A student signed in with a school Google account.
+const db = uid => env.authenticatedContext(uid, { email: uid + '@students.school.org', email_verified: true }).firestore();
+const anon = uid => env.authenticatedContext(uid).firestore();
 // A teacher signed in with Google: verified email on the token.
 const tdb = (uid, email = uid + '@school.org', verified = true) => env.authenticatedContext(uid, { email, email_verified: verified }).firestore();
 const V = 'clinics/K7QM/visits/v1';
@@ -26,7 +29,7 @@ async function setup(stage = 'scheduled', extra = {}) {
   await setDoc(doc(t, V), { stage, heldBy: null, heldNum: null, caseId: 'c1', ...extra });
   return t;
 }
-async function join(uid, role, num = '101') { await setDoc(doc(db(uid), `clinics/K7QM/members/${uid}`), { num, role, at: 1 }); }
+async function join(uid, role, num = '101') { await setDoc(doc(db(uid), `clinics/K7QM/members/${uid}`), { num, role, at: 1, email: uid + '@students.school.org' }); }
 
 test('config is unreadable', async () => {
   await assertFails(getDoc(doc(db('a'), 'config/teacher')));
@@ -61,9 +64,25 @@ test('non-member cannot read visits; member can', async () => {
 });
 test('cannot join a closed clinic or with a bad role', async () => {
   const t = await setup();
-  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { num: '1', role: 'provider', at: 1 }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { num: '1', role: 'provider', at: 1, email: 's@students.school.org' }));
   await updateDoc(doc(t, 'clinics/K7QM'), { open: false });
-  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { num: '1', role: 'any', at: 1 }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { num: '1', role: 'any', at: 1, email: 's@students.school.org' }));
+});
+test('only school Google accounts can join, with their own email', async () => {
+  await setup();
+  const m = { num: 'Ana Ruiz', role: 'frontdesk', at: 1 };
+  await assertFails(setDoc(doc(anon('a'), 'clinics/K7QM/members/a'), { ...m, email: 'a@students.school.org' }));
+  await assertFails(setDoc(doc(env.authenticatedContext('g', { email: 'g@gmail.com', email_verified: true }).firestore(), 'clinics/K7QM/members/g'), { ...m, email: 'g@gmail.com' }));
+  await assertFails(setDoc(doc(env.authenticatedContext('u', { email: 'u@students.school.org', email_verified: false }).firestore(), 'clinics/K7QM/members/u'), { ...m, email: 'u@students.school.org' }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { ...m, email: 'other@students.school.org' }));
+  await assertSucceeds(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { ...m, email: 's@students.school.org' }));
+});
+test('students see only open clinics in the list', async () => {
+  const t = await setup();
+  await setDoc(doc(t, 'clinics/SHUT'), { teacherUid: 'teach', open: false });
+  await assertSucceeds(getDocs(query(collection(db('s'), 'clinics'), where('open', '==', true))));
+  await assertFails(getDocs(collection(db('s'), 'clinics')));
+  await assertFails(getDocs(query(collection(anon('a'), 'clinics'), where('open', '==', true))));
 });
 test('full student flow with role checks', async () => {
   const t = await setup();

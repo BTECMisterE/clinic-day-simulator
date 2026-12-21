@@ -10,8 +10,8 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
     await p.goto(URL + q); await p.waitForSelector('h1'); return p;
   }
   // Not on the teacher list: Google sign-in works but no teacher tools.
-  const X = await page('notlisted', '&temail=kid@school.org');
-  await X.click('#gIn'); await X.waitForSelector('#tArea .msg'); console.log('not listed:', await X.textContent('#tArea'));
+  const X = await page('notschool', '&temail=kid@gmail.com');
+  await X.click('#gIn'); await X.waitForSelector('#openList .msg'); console.log('not school:', await X.textContent('#openList'), '| teacher box hidden:', await X.locator('#teachF').isHidden());
   const T = await page('teacher', '&teacher=1&temail=teach@school.org');
   await T.click('#gIn'); await T.waitForSelector('#tNew'); await T.click('#tNew');
   await T.waitForSelector('#next'); const code = (await T.textContent('h1')).replace('Clinic ', '').trim(); console.log('code', code);
@@ -19,7 +19,7 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   await T.reload(); await T.waitForSelector('[data-go]'); console.log('after reload still signed in:', await T.textContent('#teachF p.small'));
   await T.click('[data-go="' + code + '"]'); await T.waitForSelector('#next');
   await T.click('#next'); await T.waitForTimeout(800);
-  async function student(name, num, role) { const p = await page(name); await p.fill('#jc', code); await p.fill('#jn', num); await p.selectOption('#jr', role); await p.click('#joinF button'); await p.waitForSelector('#board'); return p; }
+  async function student(name, num, role) { const p = await page(name, '&temail=' + name + '@students.school.org&tname=' + encodeURIComponent('Student ' + num)); await p.click('#gIn'); await p.waitForSelector(`[data-join="${code}"]`); await p.selectOption('#jr', role); await p.click(`[data-join="${code}"]`); await p.waitForSelector('#board'); return p; }
   const FD = await student('fd', '101', 'frontdesk'), RM = await student('rm', '102', 'rooming'), MA = await student('ma', '103', 'orders'), CO = await student('co', '104', 'checkout');
   await FD.waitForSelector('[data-act=take]'); console.log('rm sees take?', await RM.locator('[data-act=take]').count());
   await FD.click('[data-act=take]'); await FD.waitForSelector('#wf'); await FD.click('#hintB'); console.log('hint1:', await FD.textContent('#hintT'));
