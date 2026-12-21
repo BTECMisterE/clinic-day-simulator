@@ -19,7 +19,7 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   async function student(name, num, role) { const p = await page(name); await p.fill('#jc', code); await p.fill('#jn', num); await p.selectOption('#jr', role); await p.click('#joinF button'); await p.waitForSelector('#board'); return p; }
   const FD = await student('fd', '101', 'frontdesk'), RM = await student('rm', '102', 'rooming'), MA = await student('ma', '103', 'orders'), CO = await student('co', '104', 'checkout');
   await FD.waitForSelector('[data-act=take]'); console.log('rm sees take?', await RM.locator('[data-act=take]').count());
-  await FD.click('[data-act=take]'); await FD.waitForSelector('#wf');
+  await FD.click('[data-act=take]'); await FD.waitForSelector('#wf'); await FD.click('#hintB'); console.log('hint1:', await FD.textContent('#hintT'));
   for (const k of ['id', 'chg', 'card']) await FD.click(`[data-ask=${k}]`);
   await FD.fill('#f_addr', '72 Maple Ave, Bristol, CT'); await FD.fill('#f_copay', '25'); await FD.selectOption('#f_payby', 'Card');
   await FD.check('[data-f=scan]'); await FD.check('[data-f=consent]');
@@ -44,7 +44,7 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   await CO.fill('#f_icd', 'J02.0'); await CO.check('[data-f=cpt][value="99213"]'); await CO.check('[data-f=cpt][value="87880"]');
   await CO.selectOption('#f_follow', 'As needed'); await CO.selectOption('#f_referral', 'None'); await CO.check('[data-f=avs]');
   await CO.screenshot({ path: '/tmp/checkout.png', fullPage: true });
-  await CO.click('#hand'); await CO.waitForSelector('#board'); await CO.waitForTimeout(600); console.log('co:', await CO.textContent('#msg'));
+  await CO.click('#hintB'); console.log('hint co:', await CO.textContent('#hintT')); await CO.click('#hand'); await CO.waitForSelector('#board'); await CO.waitForTimeout(600); console.log('co:', await CO.textContent('#msg'));
   await T.waitForTimeout(800); await T.screenshot({ path: '/tmp/board.png', fullPage: true });
   await T.click('#toScores'); await T.waitForSelector('.tbl'); console.log('scores:', await T.textContent('.tbl'));
   await T.screenshot({ path: '/tmp/scores.png', fullPage: true });

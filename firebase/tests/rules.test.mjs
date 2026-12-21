@@ -113,3 +113,47 @@ test('own student records still work', async () => {
   await assertSucceeds(setDoc(doc(db('a'), 'students/a/records/sim'), { data: 'x' }));
   await assertFails(getDoc(doc(db('b'), 'students/a/records/sim')));
 });
+
+// ---------- patient actors ----------
+const PZ = 'clinics/K7QM/personas/p1';
+async function persona(extra = {}) {
+  const t = db('teach');
+  await setDoc(doc(t, PZ), { owner: 'teach', persona: { cc: 'x' }, claimedBy: null, claimedNum: null, ready: false, sent: false, ...extra });
+  return t;
+}
+test('only seniors can see and take free characters', async () => {
+  await setup(); await persona();
+  await join('jr', 'frontdesk', '101'); await join('sr', 'patient', '201'); await join('sr2', 'patient', '202');
+  await assertFails(getDoc(doc(db('jr'), PZ)));
+  await assertSucceeds(getDoc(doc(db('sr'), PZ)));
+  await assertFails(updateDoc(doc(db('sr'), PZ), { claimedBy: 'sr', claimedNum: '999' }));
+  await assertSucceeds(updateDoc(doc(db('sr'), PZ), { claimedBy: 'sr', claimedNum: '201' }));
+  // now hidden from the other senior and cannot be stolen
+  await assertFails(getDoc(doc(db('sr2'), PZ)));
+  await assertFails(updateDoc(doc(db('sr2'), PZ), { claimedBy: 'sr2', claimedNum: '202' }));
+  // ready, then give back
+  await assertSucceeds(updateDoc(doc(db('sr'), PZ), { ready: true }));
+  await assertFails(updateDoc(doc(db('sr'), PZ), { persona: { cc: 'changed' } }));
+  await assertFails(updateDoc(doc(db('sr'), PZ), { sent: true }));
+  await assertSucceeds(updateDoc(doc(db('sr'), PZ), { claimedBy: null, claimedNum: null, ready: false }));
+});
+test('a senior can create their own character, a junior cannot', async () => {
+  await setup(); await join('jr', 'any', '101'); await join('sr', 'patient', '201');
+  const mk = (u, n) => setDoc(doc(db(u), 'clinics/K7QM/personas/' + u), { owner: u, persona: {}, claimedBy: u, claimedNum: n, ready: false, sent: false });
+  await assertFails(mk('jr', '101'));
+  await assertSucceeds(mk('sr', '201'));
+  await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM/personas/x'), { owner: 'sr', persona: {}, claimedBy: 'sr', claimedNum: '201', ready: false, sent: true }));
+  await assertSucceeds(deleteDoc(doc(db('sr'), 'clinics/K7QM/personas/sr')));
+});
+test('seniors cannot work charts', async () => {
+  await setup(); await join('sr', 'patient', '201');
+  await assertFails(updateDoc(doc(db('sr'), V), { heldBy: 'sr', heldNum: '201' }));
+  await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM/visits/v9'), { stage: 'scheduled', heldBy: null }));
+});
+test('the senior playing a patient can only mark what they heard', async () => {
+  const t = await setup(); await updateDoc(doc(t, V), { actorUid: 'sr' });
+  await join('sr', 'patient', '201'); await join('sr2', 'patient', '202');
+  await assertSucceeds(updateDoc(doc(db('sr'), V), { heard: { scheduled: ['id'] } }));
+  await assertFails(updateDoc(doc(db('sr'), V), { stage: 'arrived' }));
+  await assertFails(updateDoc(doc(db('sr2'), V), { heard: { scheduled: ['id', 'chg'] } }));
+});

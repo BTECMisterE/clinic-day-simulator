@@ -57,8 +57,32 @@ service cloud.firestore {
           && clinic().open == true
           && request.resource.data.keys().hasOnly(['num', 'role', 'at'])
           && request.resource.data.num is string && request.resource.data.num.size() <= 12
-          && request.resource.data.role in ['frontdesk', 'rooming', 'orders', 'checkout', 'any'];
+          && request.resource.data.role in ['frontdesk', 'rooming', 'orders', 'checkout', 'any', 'patient'];
         allow delete: if (signedIn() && me() == uid) || ownsClinic();
+      }
+
+      // Patient characters that seniors play. Truth for scoring lives here until the teacher sends the patient in.
+      match /personas/{pid} {
+        function isPatient() { return isMember() && myRole() == 'patient'; }
+        function pchanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        allow read: if ownsClinic()
+          || (isPatient() && (resource.data.claimedBy == null || resource.data.claimedBy == me()));
+        allow create: if ownsClinic()
+          || (isPatient() && request.resource.data.owner == me() && request.resource.data.claimedBy == me()
+              && request.resource.data.sent == false && request.resource.data.ready == false);
+        // Teacher can change anything (send, release).
+        allow update: if ownsClinic();
+        // A senior takes a free character.
+        allow update: if isPatient() && resource.data.claimedBy == null
+          && pchanged().hasOnly(['claimedBy', 'claimedNum'])
+          && request.resource.data.claimedBy == me()
+          && request.resource.data.claimedNum == get(memberPath()).data.num;
+        // The senior playing it says they are ready, or gives it back.
+        allow update: if isPatient() && resource.data.claimedBy == me() && resource.data.sent == false
+          && pchanged().hasOnly(['ready', 'claimedBy', 'claimedNum'])
+          && (request.resource.data.claimedBy == me()
+              || (request.resource.data.claimedBy == null && request.resource.data.claimedNum == null && request.resource.data.ready == false));
+        allow delete: if ownsClinic() || (isPatient() && resource.data.owner == me());
       }
 
       // One document per patient visit.
@@ -84,6 +108,10 @@ service cloud.firestore {
 
         // The teacher can do anything: write the provider section, move a chart back, release a hold.
         allow update: if ownsClinic();
+
+        // The senior playing this patient marks what the student asked them (used for scoring).
+        allow update: if isMember() && resource.data.actorUid == me()
+          && changed().hasOnly(['heard']);
 
         // Take a waiting chart.
         allow update: if isMember()
