@@ -645,18 +645,69 @@
     var vs = Object.values(st.visits).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); }), rows = [];
     vs.forEach(function (v) { ['checkin', 'rooming', 'orderwork', 'checkout'].forEach(function (k) { var s = v[k]; if (s && s.score && (st.teacher || s.by === uid)) rows.push({ num: s.num, v: v, k: k, s: s.score, h: s.hints || 0 }); }); });
     var lab = { checkin: 'Check-in', rooming: 'Rooming', orderwork: 'Orders', checkout: 'Checkout' };
-    var h = '<div class="top"><h1>' + (st.teacher ? 'Class scores' : 'My scores') + '</h1><div class="row">' + (st.teacher ? '<button type="button" class="quiet" id="csv">Download CSV</button>' : '') + '<button type="button" id="toBoard">Back to the board</button></div></div>';
+    var h = '<div class="top"><h1>' + (st.teacher ? 'Class scores' : 'My scores') + '</h1><div class="row">' + (st.teacher ? '<button type="button" class="quiet" id="csv">Download CSV</button><button type="button" class="quiet" id="rmNames">Remove student names</button>' : '') + '<button type="button" id="toBoard">Back to the board</button></div></div><p id="msg" class="msg" role="status"></p>';
+    if (st.teacher && st.clinic && st.clinic.namesRemovedAt) h += '<p class="small">Student names and emails were removed from this clinic on ' + esc(new Date(st.clinic.namesRemovedAt).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '.</p>';
     if (st.teacher) {
       var by = {}; rows.forEach(function (r) { var b = by[r.num] = by[r.num] || { got: 0, of: 0, n: 0 }; b.got += r.s.got; b.of += r.s.of; b.n++; });
       h += '<table class="tbl"><thead><tr><th>Student</th><th>Stages done</th><th>Points</th><th>Percent</th></tr></thead><tbody>' + Object.keys(by).sort().map(function (n) { var b = by[n]; return '<tr><td>' + esc(n) + '</td><td>' + b.n + '</td><td>' + b.got + ' of ' + b.of + '</td><td>' + Math.round(100 * b.got / b.of) + '%</td></tr>'; }).join('') + '</tbody></table>';
     }
     h += rows.length ? rows.map(function (r) { return '<details class="card"><summary><b>' + esc(nameOf(r.v)) + '</b> · ' + lab[r.k] + (st.teacher ? ' · ' + esc(r.num) : '') + ' · ' + r.s.got + ' of ' + r.s.of + (r.h ? ' · ' + r.h + ' hint' + (r.h > 1 ? 's' : '') : '') + '</summary><ul class="items">' + r.s.items.map(function (i) { return '<li class="' + (i.ok ? 'ok' : 'no') + '">' + (i.ok ? 'Done: ' : 'Missed: ') + esc(i.t) + '</li>'; }).join('') + '</ul></details>'; }).join('') : '<p>No finished stages yet.</p>';
     app.innerHTML = h;
-    $('toBoard').addEventListener('click', function () { st.view = 'board'; render(); });
+    if (st.msg) setMsg(st.msg.text, st.msg.bad);
+    $('toBoard').addEventListener('click', function () { st.msg = ''; st.view = 'board'; render(); });
     if ($('csv')) $('csv').addEventListener('click', function () {
       var lines = [['clinic', 'student', 'patient', 'stage', 'got', 'of', 'hints', 'missed']].concat(rows.map(function (r) { return [st.code, r.num, nameOf(r.v), lab[r.k], r.s.got, r.s.of, r.h, r.s.items.filter(function (i) { return !i.ok; }).map(function (i) { return i.t; }).join('; ')]; }));
       var csv = lines.map(function (l) { return l.map(function (x) { return '"' + String(x).replace(/"/g, '""') + '"'; }).join(','); }).join('\n');
       var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'live-clinic-' + st.code + '.csv'; a.click();
+    });
+    if ($('rmNames')) $('rmNames').addEventListener('click', function () {
+      var btn = this; if ($('rmAsk')) return;
+      btn.disabled = true;
+      btn.parentElement.parentElement.insertAdjacentHTML('afterend', '<div class="card" id="rmAsk" role="alertdialog" aria-labelledby="rmAskT"><p id="rmAskT"><b>Remove student names from clinic ' + esc(st.code) + '?</b></p>' +
+        '<p class="small">This deletes every student\'s name and school email for this clinic from the server. Charts and scores stay, with each name changed to Student 1, Student 2 and so on. The clinic also closes to new students. This cannot be undone, so download the CSV first if you need names for grades.</p>' +
+        '<div class="row"><button type="button" class="quiet" id="rmCsv">Download CSV first</button><button type="button" id="rmYes">Yes, remove names</button><button type="button" class="quiet" id="rmNo">Cancel</button></div></div>');
+      var close = function () { var el = $('rmAsk'); if (el) el.remove(); btn.disabled = false; };
+      $('rmCsv').addEventListener('click', function () { $('csv').click(); });
+      $('rmNo').addEventListener('click', close);
+      $('rmYes').addEventListener('click', function () {
+        $('rmAsk').innerHTML = '<p>Removing names...</p>';
+        removeNames().then(function (n) { st.msg = { text: n ? 'Removed ' + n + ' student name' + (n === 1 ? '' : 's') + ' and email' + (n === 1 ? '' : 's') + ' from clinic ' + st.code + '. The clinic is now closed to new students.' : 'No student names were left to remove in clinic ' + st.code + '.' }; render(); setMsg(st.msg.text); },
+          function (e) { close(); setMsg('Could not remove names: ' + errText(e), 1); });
+      });
+    });
+  }
+  // Removes students' names and school emails from this clinic on the server.
+  // Charts and scores stay; each name becomes Student 1, Student 2 and so on, in the order students first worked.
+  // Returns how many different students were renamed or removed.
+  function removeNames() {
+    var ref = clinicRef(), ANON = /^Student \d+$/, SECS = ['checkin', 'rooming', 'provider', 'orderwork', 'checkout'];
+    return Promise.all([ref.collection('visits').get(), ref.collection('members').get(), ref.collection('personas').get()]).then(function (r) {
+      var visits = r[0].docs.slice().sort(function (a, b) { return (a.data().createdAt || 0) - (b.data().createdAt || 0); }), members = r[1].docs, personas = r[2].docs;
+      var seen = [], labels = {}, next = 1, people = {};
+      visits.forEach(function (d) { var v = d.data(); SECS.forEach(function (k) { if (v[k]) seen.push(v[k].num); }); seen.push(v.actorNum, v.heldNum); });
+      personas.forEach(function (d) { seen.push(d.data().claimedNum); });
+      members.forEach(function (d) { seen.push(d.data().num); people[d.id] = 1; });
+      seen.forEach(function (n) { if (typeof n === 'string' && ANON.test(n)) next = Math.max(next, +n.split(' ')[1] + 1); });
+      var label = function (n) {
+        if (typeof n !== 'string' || !n || n === 'teacher' || ANON.test(n)) return n;
+        if (!labels[n]) labels[n] = 'Student ' + (next++);
+        return labels[n];
+      };
+      seen.forEach(label);
+      var ops = [];
+      visits.forEach(function (d) {
+        var v = d.data(), up = {};
+        SECS.forEach(function (k) { if (v[k] && label(v[k].num) !== v[k].num) up[k + '.num'] = label(v[k].num); });
+        ['actorNum', 'heldNum'].forEach(function (k) { if (v[k] && label(v[k]) !== v[k]) up[k] = label(v[k]); });
+        if (Object.keys(up).length) ops.push(function (b) { b.update(d.ref, up); });
+      });
+      personas.forEach(function (d) { var n = d.data().claimedNum; if (n && label(n) !== n) ops.push(function (b) { b.update(d.ref, { claimedNum: label(n) }); }); });
+      members.forEach(function (d) { ops.push(function (b) { b.delete(d.ref); }); });
+      var chunks = [];
+      for (var i = 0; i < ops.length; i += 400) chunks.push(ops.slice(i, i + 400));
+      return chunks.reduce(function (p, ch) { return p.then(function () { var b = db.batch(); ch.forEach(function (f) { f(b); }); return b.commit(); }); }, Promise.resolve())
+        .then(function () { return ref.update({ open: false, namesRemovedAt: Date.now() }); })
+        .then(function () { return Math.max(Object.keys(labels).length, Object.keys(people).length); });
     });
   }
 
