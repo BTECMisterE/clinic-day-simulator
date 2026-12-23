@@ -17,8 +17,10 @@ function $(s) { return app.querySelector(s); }
 function byRank(a, b) { return T[a].rank - T[b].rank; }
 
 // ---- saved data ----
-function load() { var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!d || typeof d !== 'object') d = {}; if (!d.p || typeof d.p !== 'object') d.p = {}; return d; }
-function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
+// mem keeps the page working when the browser blocks storage.
+var mem = null;
+function load() { if (mem) return mem; var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!d || typeof d !== 'object') d = {}; if (!d.p || typeof d.p !== 'object') d.p = {}; return d; }
+function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); mem = null; } catch (e) { mem = d; } }
 function num() { var n = 0; try { n = +sessionStorage.getItem('phlebNum') || 0; } catch (e) {} return n >= 1 && n <= 31 ? n : 0; }
 function mine(d) { var k = num() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; if (!p.best || typeof p.best !== 'object') p.best = {}; if (!p.miss || typeof p.miss !== 'object') p.miss = {}; return p; }
 function untimed() { return !!load().untimed; }
@@ -33,7 +35,7 @@ function stopAll() { timers.forEach(function (t) { clearInterval(t); clearTimeou
 function tubeSvg(id, fill) {
   var t = T[id], f = fill == null ? 0.7 : fill;
   if (t.bottle) return '<svg viewBox="0 0 44 120" aria-hidden="true"><rect x="13" y="6" width="18" height="16" rx="3" fill="' + t.cap + '" stroke="#17171a"/><path d="M15 22h14v14q9 6 9 18v54q0 6-6 6H12q-6 0-6-6V54q0-12 9-18z" fill="#fff" stroke="#6b6b72" stroke-width="2"/><rect x="8" y="' + (110 - 50 * f) + '" width="28" height="' + 50 * f + '" fill="#8e1b22"/></svg>';
-  return '<svg viewBox="0 0 44 120" aria-hidden="true"><path d="M12 24h20v80q0 10-10 10t-10-10z" fill="#fff" stroke="#6b6b72" stroke-width="2"/><path d="M13 ' + (103 - 70 * f) + 'h18v' + 70 * f + 'q0 9-9 9t-9-9z" fill="#8e1b22"/>' +
+  return '<svg viewBox="0 0 44 120" aria-hidden="true"><path d="M12 24h20v80q0 10-10 10t-10-10z" fill="#fff" stroke="#6b6b72" stroke-width="2"/>' + (f ? '<path d="M13 ' + (103 - 70 * f) + 'h18v' + 70 * f + 'q0 9-9 9t-9-9z" fill="#8e1b22"/>' : '') +
     '<rect x="8" y="4" width="28" height="24" rx="4" fill="' + t.cap + '" stroke="#17171a"/><rect x="14" y="52" width="16" height="34" fill="#fff" stroke="#b9b9be"/></svg>';
 }
 function tubeBtn(id, act, extra) { return '<button type="button" class="tb" data-a="' + act + '" data-v="' + id + '" ' + (extra || '') + '>' + tubeSvg(id, 0) + '<span>' + T[id].name + '</span></button>'; }
@@ -181,7 +183,7 @@ var STEPS = { id: 'Two identifiers', arm: 'Safe arm', tubes: 'Right tubes for th
 function mark(k, why, unsafe) { if (!G.bad[k]) G.bad[k] = why; if (unsafe && !G.bad.safe) G.bad.safe = why; }
 function startDraw() {
   var last = G && G.k === 'draw' ? G.p : null, p = pick(D.PATIENTS.filter(function (x) { return x !== last && x.name !== startDraw.last; })); startDraw.last = p.name;
-  G = { k: 'draw', p: p, bad: {}, st: 'id', arm: '', sel: [], inches: 0, tq: 0, vein: '', felt: {}, wet: 0, angle: 60 + (Math.random() * 25 | 0), bevel: false, d: 0, filled: [], cur: null, invs: 0, left: [], out: false, end: [], fb: '' };
+  G = { k: 'draw', p: p, bad: {}, st: 'id', arm: '', sel: [], inches: 0, tq: 0, vein: '', wet: 0, angle: 60 + (Math.random() * 25 | 0), bevel: false, d: 0, filled: [], cur: null, invs: 0, left: [], out: false, end: [], fb: '' };
   app.innerHTML = topRow('<span>Full blood draw</span><span class="clock" id="clk"></span>') + '<div class="draw"><div class="view" id="view"></div><div class="panel"><div class="req" id="req"></div><div id="pan" class="panel" aria-live="polite"></div></div></div>';
   stage('id');
 }
