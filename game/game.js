@@ -25,7 +25,8 @@ var BADGES=[
  ['phone','Phone Pro','A perfect phone task'],
  ['exam','Exam Room Expert','A perfect rooming or skill task'],
  ['notes','Charting Champ','10 chart notes done right'],
- ['roll','On a Roll','Play 3 days in a row']
+ ['roll','On a Roll','Play 3 days in a row'],
+ ['draw','Smooth Draw','A perfect full blood draw in the phlebotomy lab']
 ];
 // Daily quests: [id, text, goal, bonus XP]. Each day picks 3, the same for the whole class.
 var QUESTS=[
@@ -74,6 +75,9 @@ function onTask(S,t,R){if(!S||S.demo||!t||!Array.isArray(R)||!R.length)return;va
  tick(p,'exam',EXAM.indexOf(t.k)>=0?1:0,ev);tick(p,'desk',FRONT.indexOf(t.k)>=0?1:0,ev);tick(p,'phone',PHONE.indexOf(t.k)>=0?1:0,ev);
  if(all){badge(p,'flawless',ev);if(FRONT.indexOf(t.k)>=0)badge(p,'desk',ev);if(PHONE.indexOf(t.k)>=0)badge(p,'phone',ev);if(EXAM.indexOf(t.k)>=0)badge(p,'exam',ev)}
  store(d);show(ev);hud(S);revBox(p)}
+
+// Gives one badge outside a shift, such as from the phlebotomy lab.
+function award(n,id){var d=load(),ev=[];badge(player(d,n),id,ev);store(d);show(ev)}
 
 // Called when the shift report opens.
 function onEnd(S){if(!S||S.demo)return;var d=load(),p=player(d,S.n),ev=[];if(!seen(p,gid(S)+':end')){
@@ -131,5 +135,5 @@ var css=document.createElement('style');css.textContent=
  '.gB b,.gB span,.gB i{display:block}.gB span{font-size:14px}.gB i{font-size:13px;font-style:normal;margin-top:4px}';
 document.head.appendChild(css);
 
-window.CDG={chk:chk,onTask:onTask,onEnd:onEnd,hud:hud,rankOf:rankOf,_load:load};
+window.CDG={chk:chk,onTask:onTask,onEnd:onEnd,award:award,hud:hud,rankOf:rankOf,_load:load};
 })();
