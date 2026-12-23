@@ -21,7 +21,7 @@ function byRank(a, b) { return T[a].rank - T[b].rank; }
 var mem = null;
 function load() { if (mem) return mem; var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!d || typeof d !== 'object') d = {}; if (!d.p || typeof d.p !== 'object') d.p = {}; return d; }
 function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); mem = null; } catch (e) { mem = d; } }
-function num() { var n = 0; try { n = +sessionStorage.getItem('phlebNum') || 0; } catch (e) {} return n >= 1 && n <= 31 ? n : 0; }
+function num() { var n = 0; try { n = +sessionStorage.getItem('labNum') || 0; } catch (e) {} return n >= 1 && n <= 31 ? n : 0; }
 function mine(d) { var k = num() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; if (!p.best || typeof p.best !== 'object') p.best = {}; if (!p.miss || typeof p.miss !== 'object') p.miss = {}; return p; }
 function untimed() { return !!load().untimed; }
 function missed(id, right) { var d = load(), m = mine(d).miss; m[id] = Math.max(0, Math.min(5, (+m[id] || 0) + (right ? -1 : 1))); store(d); }
@@ -356,7 +356,7 @@ app.addEventListener('input', function (e) {
 });
 app.addEventListener('change', function (e) {
   if (e.target.id === 'ut') { var d = load(); d.untimed = e.target.checked; store(d); }
-  if (e.target.id === 'pn') { var n = +e.target.value; try { if (n >= 1 && n <= 31 && n % 1 === 0) sessionStorage.setItem('phlebNum', n); else sessionStorage.removeItem('phlebNum'); } catch (x) {} home(); if (e.target.value && !num()) $('#pmsg').textContent = 'Use a number from 1 to 31.'; }
+  if (e.target.id === 'pn') { var n = +e.target.value; try { if (n >= 1 && n <= 31 && n % 1 === 0) sessionStorage.setItem('labNum', n); else sessionStorage.removeItem('labNum'); } catch (x) {} home(); if (e.target.value && !num()) $('#pmsg').textContent = 'Use a number from 1 to 31.'; }
 });
 home();
 })();

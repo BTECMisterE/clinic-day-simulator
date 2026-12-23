@@ -51,7 +51,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   await tap(p, 'guide'); await shot(p, 'guide'); check('tube guide lists 7 tubes', await p.locator('tbody tr').count() === 7);
   })(), (async () => {
   const p = await open({ viewport: { width: 390, height: 800 }, colorScheme: 'dark', hasTouch: true }); await shot(p, 'phone-home'); await p.check('#ut'); await tap(p, 'play', 'draw'); await solveDraw(p, { key: true }); check('no clocks and keyboard needle: 13 of 13', /13 of 13/.test(await txt(p)), await txt(p)); check('no sideways scroll on a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await tap(p, 'home'); await tap(p, 'play', 'match'); check('no clock bar when clocks are off', await p.locator('.timer').count() === 0); await shot(p, 'phone-match');
-  await p.goto(base); await shot(p, 'start'); await p.click('.labbtn'); await p.waitForSelector('.games'); check('start page button opens the lab', true);
+  await p.goto(base); await shot(p, 'start'); await p.click('.mi[href="phlebotomy/"]'); await p.waitForSelector('.games'); check('practice menu opens the lab', true);
   })()]);
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
