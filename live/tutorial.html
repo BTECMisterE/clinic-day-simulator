@@ -49,6 +49,7 @@ h1{font-size:clamp(26px,4vw,38px);margin:4px 0 8px}h2{font-size:22px;border-top:
 <ul><li><b>Send next patient</b> puts a chart at the front desk. Ready patient actors go first. <b>Auto arrival</b> sends one every few minutes while your page stays open.</li>
 <li><b>Create a patient character</b> writes your own patient for a senior to play.</li>
 <li><b>Print paperwork</b> opens the forms for every patient.</li>
+<li><b>Student charts</b> sets how much support students get. <b>Step-by-step workflow</b> (the default) shows each station's steps in order and takes students to the right part of the chart. Switch to <b>Chart only, no workflow</b> once students know the steps. The change reaches every student right away, even mid-chart, and scoring stays the same.</li>
 <li><b>Stop new students joining</b> takes the clinic off the students' list once everyone is in. Close old clinics this way so students pick the right one.</li>
 <li>On the board you can view any chart or <b>Move back a stage</b> to let a student fix something.</li>
 <li><b>Class scores</b> shows each student's points and hints used, and downloads a spreadsheet.</li></ul>
@@ -58,16 +59,19 @@ h1{font-size:clamp(26px,4vw,38px);margin:4px 0 8px}h2{font-size:22px;border-top:
 <ol><li>Go to the Clinic Day Simulator and click <b>Live clinic</b> at the top.</li>
 <li>Click <b>Sign in with Google</b> and use your school Google account. Personal Gmail accounts can't join.</li>
 <li>Pick your job, then click <b>Join</b> next to your teacher's clinic. You can change jobs later from the menu at the top.</li></ol>
-<p>On the board, charts waiting for your job have a <b>Take this patient</b> button. When you finish your part, click the hand-off button to send the chart to the next station. You get your score right away under <b>My scores</b>.</p>
+<p>When a patient is ready for your job, they pop up at the top of the board. Click the button there (for example <b>Call to the front desk</b>) to open their chart.</p>
+<p>The chart has tabs, like a real office EHR: <b>Summary</b>, <b>Demographics</b>, <b>Insurance</b>, <b>Patient forms</b>, <b>Intake and vitals</b>, <b>Lab work</b>, and <b>Visit and billing</b>. The workflow on the left lists your station's steps in order. The box above the tabs tells you what to do for the step you are on, what to ask the patient, and their answer. The part of the chart to fill in is outlined in red. Click <b>Next</b>, or click any step in the list to jump to it. You can read every tab, but you can only fill in your own station's parts.</p>
+<p>The last step lists anything not done yet. Fix those, then send the chart to the next station. You get your score right away under <b>My scores</b>.</p>
 <p class="tip">Stuck? Click <b>Hint: what do I do next?</b>. It tells you the next step but never the answer. Hints are counted in your score.</p>
 </section>
 
 <section id="frontdesk"><h2>Front desk (check-in)</h2>
-<ol><li>Greet the patient. Ask for their full name and date of birth and find their chart.</li>
-<li>Established patient: ask if their address, phone or insurance changed, and update the chart.</li>
-<li>New patient: only the name and date of birth are on file. Ask for everything else.</li>
-<li>Scan the photo ID and insurance card, have them sign the privacy notice and consent, and collect the copay.</li>
-<li>Send the patient to the waiting room.</li></ol>
+<ol><li>Greet the patient. Ask for their full name and date of birth and check them against the chart.</li>
+<li>Look at the visit history on the Demographics tab and mark the patient new or returning. A new patient has had no visit with this office in the last 3 years.</li>
+<li>Returning patient: ask if their address, phone or insurance changed, and update the chart. New patient: only the name and date of birth are on file, so ask for everything else.</li>
+<li>Insurance tab: check the card, scan the photo ID and both sides of the card, and collect the copay.</li>
+<li>Patient forms tab: check the date the privacy notice was last signed. New patients, and anyone who signed more than a year ago, sign it today. Then have them sign the consent to treat.</li>
+<li>Mark the patient arrived to send them to the waiting room.</li></ol>
 </section>
 
 <section id="rooming"><h2>Rooming MA (vitals)</h2>
@@ -84,17 +88,17 @@ h1{font-size:clamp(26px,4vw,38px);margin:4px 0 8px}h2{font-size:22px;border-top:
 </section>
 
 <section id="orders"><h2>Clinical MA (in-office orders)</h2>
-<ol><li>Read Dr. Patel's orders in the chart.</li>
-<li>For each test or treatment, check the steps you did in order and record the result.</li>
+<ol><li>Read Dr. Patel's orders on the Lab work tab. It lists each test as Ordered, then Resulted once you record it.</li>
+<li>For each test or treatment, check the steps you did and record the result.</li>
 <li>Results come from the patient actor or the chart, not from a pop-up.</li>
 <li>Send the chart to checkout.</li></ol>
 </section>
 
 <section id="checkout"><h2>Checkout</h2>
-<ol><li>Read the yellow <b>From Dr. Patel</b> box: diagnosis code, visit level code, what was done in the office, follow-up and referral.</li>
+<ol><li>On the Visit and billing tab, read the yellow <b>From Dr. Patel</b> box: diagnosis code, visit level code, what was done in the office, follow-up and referral. The Lab work tab shows each test done today.</li>
 <li>Enter the diagnosis code, then check the visit level code and a CPT or HCPCS code for each test or supply.</li>
 <li>Book the follow-up Dr. Patel ordered and send any referral.</li>
-<li>Give the patient their education sheet, prescription and appointment card.</li>
+<li>On the Patient forms tab, print the education sheet, prescription and appointment card, and go over the after-visit summary with the patient.</li>
 <li>Mark the visit done.</li></ol>
 </section>
 
@@ -109,7 +113,7 @@ h1{font-size:clamp(26px,4vw,38px);margin:4px 0 8px}h2{font-size:22px;border-top:
 <section id="help"><h2>Problems</h2>
 <ul><li><b>No clinics in the list:</b> your teacher hasn't started one yet, or closed it. Click <b>Refresh the list</b>.</li>
 <li><b>"Not a school account":</b> sign out and sign in with your school Google account.</li>
-<li><b>No Take this patient button:</b> the chart is at another station, or someone else has it. Check your job at the top.</li>
+<li><b>No patient pops up:</b> no chart is waiting at your station, or someone else has it. Check your job at the top.</li>
 <li><b>Sign-in window does not open:</b> allow pop-ups for this site and try again.</li>
 <li><b>Old version showing:</b> press Ctrl+Shift+R once.</li></ul>
 </section>
