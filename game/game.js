@@ -26,7 +26,8 @@ var BADGES=[
  ['exam','Exam Room Expert','A perfect rooming or skill task'],
  ['notes','Charting Champ','10 chart notes done right'],
  ['roll','On a Roll','Play 3 days in a row'],
- ['draw','Smooth Draw','A perfect full blood draw in the phlebotomy lab']
+ ['draw','Smooth Draw','A perfect full blood draw in the phlebotomy lab'],
+ ['trace','Clean Tracing','A perfect full 12-lead in the EKG lab']
 ];
 // Daily quests: [id, text, goal, bonus XP]. Each day picks 3, the same for the whole class.
 var QUESTS=[
@@ -76,7 +77,7 @@ function onTask(S,t,R){if(!S||S.demo||!t||!Array.isArray(R)||!R.length)return;va
  if(all){badge(p,'flawless',ev);if(FRONT.indexOf(t.k)>=0)badge(p,'desk',ev);if(PHONE.indexOf(t.k)>=0)badge(p,'phone',ev);if(EXAM.indexOf(t.k)>=0)badge(p,'exam',ev)}
  store(d);show(ev);hud(S);revBox(p)}
 
-// Gives one badge outside a shift, such as from the phlebotomy lab.
+// Gives one badge outside a shift, such as from the phlebotomy or EKG lab.
 function award(n,id){var d=load(),ev=[];badge(player(d,n),id,ev);store(d);show(ev)}
 
 // Called when the shift report opens.
