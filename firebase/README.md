@@ -11,7 +11,7 @@ Students sign in with their school Google account on the start page. After each 
 
 ### Who can see it
 - A student reads and writes only their own record. Only accounts from a `schoolDomains` domain (or listed teachers) can save.
-- Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there.
+- Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there. After signing in, these accounts also see a "Student progress (teachers)" button in the sign-in box.
 - XP and scores are worked out in the student's browser, so a determined student could fake them. Treat them as practice records, not test grades.
 
 ### Strengths by AMCA category (progress.js, my.html, board.html)

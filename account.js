@@ -7,7 +7,7 @@
 var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_user', OUT = 'clinicday1_out', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // Emulator and test sign-in work on a developer's own computer only.
 var Q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
-var auth = null, db = null, user = null, pulled = false, pulling = false, cbs = [], note = '', timer = null;
+var auth = null, db = null, user = null, teacher = false, pulled = false, pulling = false, cbs = [], note = '', timer = null;
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -37,7 +37,12 @@ function onUser(u) {
   user = g ? { uid: g.uid, name: ((g.displayName || g.email.split('@')[0]) + '').trim().slice(0, 80), email: g.email.toLowerCase() } : null;
   write(USER, user && { uid: user.uid, name: user.name });
   if (was !== id()) pulled = false;
-  note = ''; changed(); sync();
+  teacher = false; note = ''; changed(); sync(); checkTeacher();
+}
+// Approved teachers get a button to the Student progress page. The database rules protect the page itself.
+function checkTeacher() {
+  if (!user) return; var me = user.uid;
+  db.collection('teacherEmails').doc(user.email).get().then(function (d) { if (id() === me && d.exists) { teacher = true; paint(); } }, function () {});
 }
 var ready = connect().catch(function () { say('Could not reach Google. Check the internet, then reload the page.'); return false; });
 
@@ -118,14 +123,14 @@ function round(what, R, secs) {
 function paint() {
   [].forEach.call(document.querySelectorAll('[data-acct]'), function (el) {
     var t = el.dataset.acct === 'teacher';
-    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : '<a href="' + HOME + 'my.html">My strengths and progress</a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
+    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : (teacher ? '<a class="acctbtn" href="' + HOME + 'board.html">Student progress (teachers)</a> ' : '') + '<a href="' + HOME + 'my.html">My strengths and progress</a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
       '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in to save your progress.</b> Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
       '<span class="acctmsg" role="status">' + esc(note) + '</span>';
   });
 }
 document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-acct-do]'); if (b) { if (b.dataset.acctDo === 'in') signIn(); else signOut(); } });
 var css = document.createElement('style');
-css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
+css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctbtn{background:#1b5fae;color:#fff;font-weight:700;text-decoration:none;border-radius:8px;padding:10px 16px}[data-acct] .acctbtn:hover,[data-acct] .acctbtn:focus{background:#134a8a;color:#fff}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
 document.head.appendChild(css);
 
 // The signed-in student's own saved work, newest first, with anything still waiting to be sent.
