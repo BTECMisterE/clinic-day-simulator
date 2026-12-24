@@ -57,8 +57,8 @@ LIVE.PLANS = {
   'Harbor Health PPO': { copay: 25 }, 'Evergreen HMO': { copay: 15 }, 'Connecticut Medicaid': { copay: 0 }, 'Sunrise Medicare Advantage': { copay: 10 }, 'Self-pay': { copay: 75 }
 };
 
-// Normal adult ranges used to grade "flag for Dr. Patel".
-LIVE.NORMAL = { temp: [97.0, 99.5], pulse: [60, 100], resp: [12, 20], sys: [90, 129], dia: [60, 79], spo2: [95, 100], pain: [0, 3] };
+// Normal adult ranges used to grade "flag for Dr. Patel", from the AMCA CMAC Study Guide, section 3.04.6.
+LIVE.NORMAL = { temp: [97.8, 99.1], pulse: [60, 100], resp: [12, 20], sys: [90, 120], dia: [60, 80], spo2: [95, 100], pain: [0, 3] };
 
 LIVE.CASES = [
   { id: 'c1', isNew: false,
