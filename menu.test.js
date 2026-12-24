@@ -30,6 +30,15 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q2.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? Promise.resolve(new Response('newer')) : f(u, o); });
     await q2.goto(base); await q2.waitForTimeout(1500); check('a new version still refreshes the start page once', l2 === 2, l2);
   }
+  { // An office pop-up arrives while a student is typing.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=free]'); await q.fill('#num', '8'); await q.press('#num', 'Enter'); await q.click('#pane [data-c]');
+    await q.click('#c_phone'); await q.clock.runFor(66000); check('pop-up opens over the chart', await q.isVisible('#pop'));
+    await q.keyboard.press('End'); await q.keyboard.type(' 9'); await q.keyboard.press('Space');
+    check('typing goes to the chart, not the pop-up', await q.isVisible('#pop') && (await q.inputValue('#c_phone')).includes(' 9'));
+    const ask = await q.textContent('#pop p'); await q.click('#pop [data-po="0"]'); check('an answer shows its result in the pop-up', await q.isVisible('#pop') && await q.textContent('#pop p') !== ask);
+    await q.click('#pop [data-po="ok"]'); check('Close puts the pop-up away and keeps the chart', !await q.isVisible('#pop') && await q.isVisible('#c_phone')); await c.close();
+  }
   await p.goto(base + 'phlebotomy/'); check('modules get the student number', await p.inputValue('#pn') === '3');
   await newTab(); await p.goto(base); await p.click('#rsno'); check('"not me" keeps the menu and clears the number', await p.isVisible('#menu') && !await p.isVisible('#rs') && await p.evaluate(() => !sessionStorage.getItem('labNum')));
   await p.click('#tourB'); await p.waitForSelector('#tour:not([hidden])'); await p.click('#tx'); check('tour opens and closes to the menu', await p.isVisible('#menu'));
