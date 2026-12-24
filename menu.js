@@ -21,7 +21,8 @@ window.MENU = [
     { set: 'day', name: 'Full clinic day', text: 'Front desk, exam room and chapter questions.', icon: 'clock' }
   ] },
   { group: 'Study', items: [
-    { set: 'chap', name: 'Chapter questions', text: 'Questions from every chapter you have been taught.', icon: 'book' }
+    { set: 'chap', name: 'Chapter questions', text: 'Questions from every chapter you have been taught.', icon: 'book' },
+    { href: 'study/', name: 'CMAC study', text: '300 questions by exam topic, flashcards and timed practice exams.', icon: 'cap' }
   ] }
 ];
 // Line icons on a 24 by 24 grid. The menu also has card ready for new modules.
@@ -35,6 +36,7 @@ window.MENU_ICONS = {
   person: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-7 8-7s8 2 8 7',
   clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 3',
   book: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14',
+  cap: 'M2 9l10-5 10 5-10 5zM6 11v5c2 2 4 3 6 3s4-1 6-3v-5M22 9v6',
   ekg: 'M2 13h5l2-3 3 9 3-15 2 9h5',
   card: 'M3 6h18v12H3zM3 10h18M6 15h5'
 };

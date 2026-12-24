@@ -66,10 +66,10 @@ function badge(p,id,ev){if(p.badges[id])return;p.badges[id]=today();var b=BADGES
 function addXp(p,amt,ev){var before=rankOf(p.xp);p.xp+=amt;var after=rankOf(p.xp);if(after.i>before.i)ev.push({t:'rank',name:after.name,reward:after.reward})}
 function gain(p,amt,why,ev){amt=Math.round(amt);if(amt<=0)return;ev.push({t:'xp',amt:amt,why:why});addXp(p,amt,ev);tick(p,'xp',amt,ev)}
 
-// Called when a task is finished and scored. R is the list of scored steps.
+// Called when a task is finished and scored. R is the list of scored steps. S.max caps how many steps earn XP.
 function onTask(S,t,R){if(off(S)||!t||!Array.isArray(R)||!R.length)return;var d=load(),p=player(d,S.n),ev=[];if(seen(p,gid(S)+':'+S.i))return;
  var m=S.mode==='practice'?0.5:1,right=R.filter(function(x){return x.ok}).length,all=right===R.length;
- gain(p,right*XP_STEP*m,right+' of '+R.length+' steps right',ev);
+ gain(p,Math.min(right,S.max||right)*XP_STEP*m,right+' of '+R.length+' steps right',ev);
  if(all)gain(p,XP_PERFECT*m,'every step right',ev);
  var unsafe=R.filter(function(x){return /unsafe choices/i.test(x.s)})[0];
  if(unsafe){if(unsafe.ok){p.safe++;if(p.safe>=5)badge(p,'safety',ev)}else p.safe=0}
@@ -83,12 +83,18 @@ function onTask(S,t,R){if(off(S)||!t||!Array.isArray(R)||!R.length)return;var d=
 // Gives one badge outside a shift, such as from a practice module.
 function award(n,id){if(off({n:n}))return;var d=load(),ev=[];badge(player(d,n),id,ev);store(d);show(ev)}
 
+// CMAC study progress: q is right and wrong counts by question, ex is past exams (see study/study.js).
+function saveStudy(n,s){if(off({n:n}))return;var d=load();player(d,n).study=s;store(d)}
+// Keeps the more practiced count for each question, and every exam from both computers.
+function joinStudy(a,b){var q={},ex={};[b,a].forEach(function(s){for(var k in s.q||{})if(!q[k]||s.q[k][0]+s.q[k][1]>=q[k][0]+q[k][1])q[k]=s.q[k];(s.ex||[]).forEach(function(e){ex[e[0]]=e})});return{q:q,ex:Object.keys(ex).sort(function(x,y){return x-y}).slice(-20).map(function(k){return ex[k]})}}
+
 // Joins progress from another computer (far) into this one. XP comes from whichever is further along.
 function merge(n,far){if(!far||typeof far!=='object')return;var d=load(),a=player(d,n),t={p:{f:far}},b=player(t,'f'),hi=b.xp>a.xp?b:a,lo=hi===b?a:b,o=JSON.parse(JSON.stringify(hi)),k;
  for(k in lo.badges)if(!o.badges[k]||lo.badges[k]<o.badges[k])o.badges[k]=lo.badges[k];
  o.notes=Math.max(a.notes,b.notes);o.safe=Math.max(a.safe,b.safe);o.seen=lo.seen.filter(function(x){return hi.seen.indexOf(x)<0}).concat(hi.seen).slice(-300);
  if(lo.streak&&(!o.streak||lo.streak.last>o.streak.last||(lo.streak.last===o.streak.last&&lo.streak.n>o.streak.n)))o.streak=lo.streak;
  if(lo.day&&(!o.day||lo.day.d>o.day.d))o.day=lo.day;else if(lo.day&&o.day&&lo.day.d===o.day.d){for(k in lo.day.c)o.day.c[k]=Math.max(o.day.c[k]||0,lo.day.c[k]);lo.day.done.forEach(function(x){if(o.day.done.indexOf(x)<0)o.day.done.push(x)})}
+ if(a.study||b.study)o.study=joinStudy(a.study||{},b.study||{});
  d.p[n]=o;store(d)}
 
 // Called when the shift report opens.
@@ -138,5 +144,5 @@ var css=document.createElement('style');css.textContent=
  '.gB b,.gB span,.gB i{display:block}.gB span{font-size:14px}.gB i{font-size:13px;font-style:normal;margin-top:4px}';
 document.head.appendChild(css);
 
-window.CDG={gid:gid,merge:merge,get:function(n){return player(load(),n)},onTask:onTask,onEnd:onEnd,award:award,hud:hud,rankOf:rankOf,_load:load};
+window.CDG={gid:gid,merge:merge,saveStudy:saveStudy,get:function(n){return player(load(),n)},onTask:onTask,onEnd:onEnd,award:award,hud:hud,rankOf:rankOf,_load:load};
 })();
