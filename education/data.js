@@ -197,7 +197,7 @@ window.TEACH = {
         ['Nothing. It’s the cardiologist’s job now', 'The ordering office still needs the result.'],
         ['Mark the task done once the referral is faxed, since the specialist will call if there is a problem', 'Nobody would notice if she never went.']] }
     ] },
-    { id: 'derm', who: 'Mr. Hoang Tran, 55, speaks Vietnamese', order: ['Changing mole on the back', 'Refer to dermatology within 2 weeks', 'His 10-year-old grandson came with him'], steps: [
+    { id: 'derm', who: 'Mr. Hoang Tran, 55, speaks Vietnamese, here with his 10-year-old grandson', order: ['Changing mole on the back', 'Refer to dermatology within 2 weeks'], steps: [
       { s: 'Used a qualified interpreter', q: 'How do you explain the referral?', o: [
         ['Get a qualified interpreter, in person, by phone or by video', 'He has a right to information in a language he understands.'],
         ['Have his grandson translate, since the boy knows him well and is already here in the room', 'Children and family members are not interpreters.'],
