@@ -1,0 +1,56 @@
+// Teacher assignments in a real browser, against the Firestore and Auth emulators. Run it the same way as progress-flow.js.
+// With OLD_RULES=1 and the emulator running the rules from before assignments, it checks that nothing breaks.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '../..'), SHOTS = process.env.SHOTS, FB = process.env.FIREBASE, PROJECT = 'clincal-day-simulator';
+let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' | ' + x)); if (!ok) fails++; };
+const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
+const DB = `http://127.0.0.1:8085/v1/projects/${PROJECT}/databases/(default)/documents`, own = { headers: { authorization: 'Bearer owner', 'content-type': 'application/json' } };
+const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: 'POST', body: '{"fields":{"at":{"integerValue":"1"}}}' });
+(async () => {
+  await fetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
+  await seed('teacherEmails', 'teach@school.org'); await seed('schoolDomains', 'school.org');
+  await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch({ args: ['--no-proxy-server'] }), errs = [];
+  const open = async (email, name, at = '') => { const c = await b.newContext({ viewport: { width: 1180, height: 900 } }); await c.route(/fonts\.g/, r => r.abort()); await c.route(/gstatic\.com\/firebasejs/, r => r.fulfill({ path: path.join(FB, path.basename(r.request().url())), contentType: 'text/javascript' }));
+    const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => errs.push(name + ': ' + e.message)); p.q = `?emu=127.0.0.1&temail=${email}&tname=${encodeURIComponent(name)}`; await p.goto(base + at + p.q); await p.waitForFunction(() => ACCT.db()); return p; };
+  const shot = async (p, n) => { if (!SHOTS) return; await p.addStyleTag({ content: '.firebase-emulator-warning{display:none!important}' }); await p.mouse.move(0, 0); await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true }); };
+  const signIn = async p => { await p.click('[data-acct-do=in]'); await p.waitForSelector('.acctic'); }, signOut = async p => { await p.click('.acctic'); await p.click('[data-acct-do=out]'); await p.waitForSelector('[data-acct-do=in]'); }, xp = p => p.evaluate(() => CDG.get(ACCT.id()).xp);
+  const sent = p => p.waitForFunction(() => { const o = JSON.parse(localStorage.getItem('clinicday1_out') || '{}')[ACCT.id()]; return o && !Object.keys(o).length; });
+
+  const fits = p => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  const S = await open('ana@school.org', 'Ana Diaz'); await signIn(S);
+  if (process.env.OLD_RULES) {
+    await S.waitForSelector('#track li'); await S.waitForTimeout(1500); check('old rules: the start page has no assignment box', !await S.isVisible('#assign'));
+    await S.evaluate(() => ACCT.round('EKG: Leads', [{ s: 'V1', ok: true }])); await sent(S); check('old rules: work still saves', !await S.textContent('.acctmsg'));
+    const T = await open('teach@school.org', 'Ms Teach', 'assignments.html'); await signIn(T); await T.waitForFunction(() => /Publish the newest rules/.test(document.querySelector('#msg').textContent)); check('old rules: the teacher page says to publish the rules', true);
+  } else {
+    await S.waitForSelector('#assign:not([hidden])'); check('a student with no class is offered to join', /Have a class code/.test(await S.textContent('#assign')));
+    const T = await open('teach@school.org', 'Ms Teach', 'assignments.html'); await signIn(T); await T.waitForSelector('#newc'); await T.fill('#cname', 'Period <2>'); await T.click('#newc button'); await T.waitForSelector('.code');
+    const code = await T.textContent('.code'); check('the class gets a 6 character code', /^[A-Z0-9]{6}$/.test(code), code);
+    const due = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
+    const give = async (label, d) => { await T.selectOption('#what', { label }); await T.fill('#due', d); await T.click('#newa button'); await T.waitForFunction(l => [...document.querySelectorAll('summary b')].some(b => b.textContent === l), label); };
+    const titles = await T.locator('#what option').allTextContents(); check('activities and chapters can be assigned, free charting cannot', titles.includes('Vital signs') && titles.includes('EKG lab') && titles.some(t => /^Chapter 1: /.test(t)) && !titles.includes('Free charting'), titles.slice(0, 20).join());
+    await give('EKG lab', due); await give('Vital signs', '2020-01-01'); const ch = titles.find(t => /^Chapter 1: /.test(t)); await give(ch, due);
+    await S.click('#assign summary'); await S.fill('#ascode', 'zzzzzz'); await S.click('.asjoin button'); await S.waitForFunction(() => /No class has that code/.test(document.querySelector('#assign').textContent)); check('a wrong code is explained', true);
+    await S.fill('#ascode', code.toLowerCase()); await S.click('.asjoin button'); await S.waitForSelector('#assign li'); check('after joining, the assignments show', await S.locator('#assign li').count() === 3); check('the class name is shown safely', /Period <2>/.test(await S.textContent('#assign')));
+    check('past due is marked', /Past due/.test(await S.locator('#assign li', { hasText: 'Vital signs' }).textContent())); await shot(S, 'a-student');
+    await S.setViewportSize({ width: 390, height: 800 }); check('the start page fits a phone', await fits(S)); await shot(S, 'a-student-phone'); await S.setViewportSize({ width: 1180, height: 900 });
+    await S.locator('#assign li', { hasText: 'Vital signs' }).locator('a').click(); await S.waitForSelector('#pickd:not([hidden])'); check('Start opens a built-in activity', await S.isVisible('#pickd') && await S.textContent('#pickh') === 'Vital signs' && !await S.isVisible('#assign')); await S.click('#mback');
+    await S.locator('#assign li', { hasText: 'Chapter 1' }).locator('a').click(); await S.waitForURL(/study\/#c1$/); await S.goto(base + 'study/' + S.q + '#c1'); await S.waitForFunction(() => ACCT.email()); check('Start opens the chapter quiz', /Chapter 1,/.test(await S.textContent('h1')));
+    await S.click('[data-a=quiz], [data-a=all]'); for (let i = 0; i < 80 && await S.locator('[data-a=pick]').count(); i++) { await S.locator('[data-a=pick]').first().click(); await S.click('[data-a=next]'); } await sent(S);
+    await S.evaluate(() => ACCT.round('EKG: Leads', [{ s: 'V1', ok: true }, { s: 'V2', ok: false }])); await sent(S);
+    await S.goto(base + S.q); await S.waitForSelector('#assign li'); await S.waitForFunction(() => document.querySelectorAll('#assign .asok').length === 2);
+    check('finished work is marked with the best score', /Finished, best 50%/.test(await S.locator('#assign li', { hasText: 'EKG lab' }).textContent())); await shot(S, 'a-done');
+    check('other parts of the page can read the list', await S.evaluate(() => ASSIGN.today().filter(x => x.done).length) === 2);
+    await T.click('#re'); await T.waitForSelector('details'); await T.evaluate(() => document.querySelectorAll('details').forEach(d => d.open = true)); await T.waitForTimeout(200);
+    const sum = await T.locator('summary').allTextContents(); check('the teacher sees who finished', sum.some(s => /EKG lab.*1 of 1 finished/.test(s)) && sum.some(s => /Chapter 1.*1 of 1/.test(s)) && sum.some(s => /Vital signs.*0 of 1/.test(s)), sum.join('|'));
+    check('past due and unfinished reads Missing', /Missing/.test(await T.locator('details', { hasText: 'Vital signs' }).textContent())); await shot(T, 'a-teacher'); await T.setViewportSize({ width: 390, height: 800 }); check('the teacher page fits a phone', await fits(T)); await T.setViewportSize({ width: 1180, height: 900 });
+    await seed('teacherEmails', 't2@school.org'); const T2 = await open('t2@school.org', 'Mr Two', 'assignments.html'); await signIn(T2); await T2.waitForSelector('#newc'); check('another teacher does not see the class', !/Period/.test(await T2.textContent('main')));
+    const N = await open('ben@school.org', 'Ben Lee'); await signIn(N); await N.waitForSelector('#assign:not([hidden])'); check('a student outside the class gets no assignments', await N.locator('#assign li').count() === 0);
+    await T.click('[data-kick]'); await T.click('[data-kick]'); await T.waitForFunction(() => /Nobody yet/.test(document.querySelector('#out').textContent)); await S.reload(); await S.waitForSelector('#assign:not([hidden])'); await S.waitForTimeout(800); check('a removed student loses the assignments', await S.locator('#assign li').count() === 0);
+    await S.click('#assign summary'); await S.fill('#ascode', code); await S.click('.asjoin button'); await S.waitForSelector('#assign li'); await S.click('#assign summary').catch(() => {}); if (!await S.isVisible('[data-leave]')) await S.click('#assign summary');
+    await S.click('[data-leave]'); await S.click('[data-leave]'); await S.waitForFunction(() => /You left/.test(document.querySelector('#assign').textContent)); check('a student can leave', await S.locator('#assign li').count() === 0);
+    await T.click('#lock'); await T.waitForFunction(() => /New students cannot join/.test(document.querySelector('#out').textContent)); await N.click('#assign summary'); await N.fill('#ascode', code); await N.click('.asjoin button'); await N.waitForFunction(() => /not taking new students/.test(document.querySelector('#assign').textContent)); check('a closed class takes no new students', true);
+    await T.click('#delc'); await T.click('#delc'); await T.waitForFunction(() => /Class deleted/.test(document.querySelector('#msg').textContent)); check('a teacher can delete a class', true);
+  }
+  check('no script errors', !errs.length, errs.join(' | ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
+})();
