@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <script>
 // Always use the newest version: if this page or its scripts changed on the server, refresh the cached copies and reload once.
+// Never reload over work in progress: the refreshed copies are used the next time the page opens.
 (function(){if(!window.fetch||!window.Promise)return;var K='freshAt',now=Date.now();try{if(now-(+sessionStorage.getItem(K)||0)<60000)return}catch(e){}
 function urls(){var u=[location.href.split('#')[0]];[].forEach.call(document.querySelectorAll('script[src]'),function(s){if(s.src.indexOf(location.origin)===0)u.push(s.src)});return u}
 function txt(u,m){return fetch(u,{cache:m}).then(function(r){return r.ok?r.text():null})}
 addEventListener('load',function(){var u=urls();Promise.all(u.map(function(x){return Promise.all([txt(x,'force-cache'),txt(x,'no-store')])})).then(function(p){
 if(!p.some(function(a){return a[0]!==null&&a[1]!==null&&a[0]!==a[1]}))return;try{sessionStorage.setItem(K,String(now))}catch(e){}
-return Promise.all(u.map(function(x){return fetch(x,{cache:'reload'})})).then(function(){location.reload()})}).catch(function(){})})})();
+return Promise.all(u.map(function(x){return fetch(x,{cache:'reload'})})).then(function(){var v=document.getElementById('vStart'),k=document.getElementById('pickd');if(v&&v.hidden||k&&!k.hidden)return;location.reload()})}).catch(function(){})})})();
 </script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Clinic Day Simulator</title>
@@ -23,6 +24,7 @@ return Promise.all(u.map(function(x){return fetch(x,{cache:'reload'})})).then(fu
 @media (prefers-reduced-motion:reduce){.livebtn{animation:none}}
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#161618);--ink:light-dark(#17171a,#f1f0ee);--soft:light-dark(#ececee,#26262a);--line:light-dark(#b9b9be,#55555c);--red:#a3161d;--redink:light-dark(#a3161d,#ff8f8f);--wall:light-dark(#dcdde0,#2c2d33);--wall2:light-dark(#c9cbd0,#222328);--ok:light-dark(#1d5fa8,#8fc1ff);--pick:light-dark(#fff1c2,#4a3f16)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+html{overscroll-behavior-y:none}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,Arial,sans-serif;overflow-x:clip}
 h1,h2,h3,p,ul{margin:0}h1{font-size:clamp(32px,6vw,50px);line-height:1.05;font-weight:800}h2{font-size:23px;line-height:1.2;font-weight:800}h3{font-size:17px;font-weight:800}.small{font-size:14px}
@@ -426,7 +428,9 @@ function art(el,look,k,m){const skin=['#f3cfb3','#d9a066','#a56a43','#6f4429','#
 
 const fmt=s=>Math.floor(s/60)+':'+pad(Math.floor(s%60));
 function bar(){$('out').hidden=!S||!!S.demo;$('bari').innerHTML='<span>Patel Family Medicine</span>'+(S?`<span>Number <b>${S.n}</b></span>`+(S.end?'<span>Shift over</span>':`<span>Task <b>${S.i+1}</b> of ${S.tasks.length}</span>${T().time?`<span>Office clock <b>${T().time}</b></span>`:''}`)+`<span>Time worked <b>${fmt(S.t)}</b></span>`+(S.mode==='practice'?'<span>Practice</span>':''):'');if(window.CDG)CDG.hud(S)}
-function view(v){['vStart','vWork','vRev','vEnd'].forEach(x=>$(x).hidden=x!==v);bar();if(v==='vStart')menu()}
+// Remembers, for this tab only, that a shift is on screen, so a reload comes back to it instead of the start page.
+const OPENK='openShift',wasOpen=(()=>{try{return sessionStorage.getItem(OPENK)}catch(e){return null}})();
+function view(v){if(!S||!S.demo)try{v==='vStart'?sessionStorage.removeItem(OPENK):sessionStorage.setItem(OPENK,S.n)}catch(e){}['vStart','vWork','vRev','vEnd'].forEach(x=>$(x).hidden=x!==v);bar();if(v==='vStart')menu()}
 function msg(x,bad){$('msg').textContent=x||'';if(bad&&x)$('msg').scrollIntoView({block:'nearest'});$('msg').className=bad?'bad':''}
 function coach(){$('coach').innerHTML=S.mode==='practice'?`<div class="coach"><b>Steps</b><ul>${CHECK[T().k](T()).map(c=>`<li class="${c[3]()?'y':''}">${esc(c[1])}</li>`).join('')}</ul></div>`:''}
 function talk(){const t=T(),p=P(t.pid);$('tt').textContent=WHO[t.k]+': '+t.title;
@@ -668,7 +672,7 @@ $('tnx').addEventListener('click',()=>ti<TOUR.length-1?tour(ti+1):tourEnd());$('
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('tour').hidden)tourEnd()});addEventListener('resize',place);
 let last=Date.now();setInterval(()=>{const now=Date.now();if(S&&!S.end){S.t+=Math.min(5,(now-last)/1000);bar();if(Math.round(S.t)%5===0)save()}last=now},1000);
 art('sceneA',[1,0,0,1],'patient',0);view('vStart');
-const start=d=>{let s=d&&d.S;if(s){go(s);return}try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!s)return;if(!ok(s)){try{localStorage.removeItem(KEY)}catch(_){}view('vStart');return}RS=s;$('rsn').textContent=s.n;view('vStart')};
+const start=d=>{let s=d&&d.S;if(s){go(s);return}try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!s)return;if(!ok(s)){try{localStorage.removeItem(KEY)}catch(_){}view('vStart');return}if(wasOpen===String(s.n)){labNum(s.n);go(s);return}RS=s;$('rsn').textContent=s.n;view('vStart')};
 $('rsy').addEventListener('click',()=>{const s=RS;resume(s.n,s)});
 $('rsno').addEventListener('click',()=>{if(RS)park(RS);RS=null;$('rs').hidden=true;$('num').value='';try{sessionStorage.removeItem('labNum')}catch(e){}$('menu').querySelector('.mi').focus()});
 $('out').addEventListener('click',()=>{if(!S||S.demo)return;stopT();save();park(S);S=null;$('num').value='';try{sessionStorage.removeItem('labNum')}catch(e){}view('vStart');scrollTo(0,0)});

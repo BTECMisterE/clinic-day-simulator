@@ -14,13 +14,24 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     check(x.name + ': chapter list only when it matters', await q.isVisible('#skipc') === ['visit', 'chap', 'day'].includes(x.set)); await q.fill('#num', '5'); await q.click('#f button:text("Sign in and start")'); check(x.name + ': starts', await q.isVisible('#vWork') && (await cur(q)).set === x.set); await q.context().close(); }
   await p.click('[data-set=bp]'); await p.click('#mback'); check('back returns to the menu', await p.isVisible('#menu') && !await p.isVisible('#f'));
   await p.click('[data-set=visit]'); await p.fill('#num', '9'); await p.press('#num', 'Enter'); await p.waitForSelector('#vWork:not([hidden])');
-  await p.reload(); check('reload offers the saved shift beside the menu', await p.isVisible('#rs') && await p.isVisible('#menu')); await shot(p, 'menu-saved');
+  const newTab = () => p.evaluate(() => sessionStorage.removeItem('openShift'));
+  await p.reload(); check('reload in the same tab goes back to the open shift', await p.isVisible('#vWork') && !await p.isVisible('#vStart'));
+  await newTab(); await p.reload(); check('a new tab offers the saved shift beside the menu', await p.isVisible('#rs') && await p.isVisible('#menu')); await shot(p, 'menu-saved');
   await p.click('[data-set=bp]'); await p.fill('#num', '9'); await p.press('#num', 'Enter'); check('a different choice asks about the saved shift', /unfinished One patient visit/.test(await p.textContent('#skm'))); await shot(p, 'menu-ask');
   await p.click('#oldY'); check('continue opens the saved shift', (await cur(p)).set === 'visit');
   await p.click('#out'); check('sign out returns to the menu', await p.isVisible('#menu')); await p.click('[data-set=bp]'); await p.fill('#num', '9'); await p.press('#num', 'Enter'); await p.click('#oldN'); check('erase starts the new choice', (await cur(p)).set === 'bp');
-  await p.reload(); await p.click('[data-set=vital]'); await p.fill('#num', '3'); await p.press('#num', 'Enter'); check('another student does not lose the saved shift', (await cur(p)).n === 3 && await p.evaluate(() => JSON.parse(localStorage.getItem('clinicday1_n9')).set === 'bp'));
+  await newTab(); await p.reload(); await p.click('[data-set=vital]'); await p.fill('#num', '3'); await p.press('#num', 'Enter'); check('another student does not lose the saved shift', (await cur(p)).n === 3 && await p.evaluate(() => JSON.parse(localStorage.getItem('clinicday1_n9')).set === 'bp'));
+  { // The server copy of menu.js differs from the cached one and answers slowly.
+    const c = await b.newContext(), q = await c.newPage(); let loads = 0; q.on('load', () => loads++); await c.route(/fonts\.g/, r => r.abort());
+    await q.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? new Promise(r => setTimeout(() => r(new Response('newer')), 1500)) : f(u, o); });
+    await q.goto(base); await q.click('[data-set=day]'); await q.fill('#num', '7'); await q.press('#num', 'Enter'); await q.waitForTimeout(3000);
+    check('a new version does not reload over an open shift', loads === 1 && await q.isVisible('#vWork'));
+    const c2 = await b.newContext(), q2 = await c2.newPage(); let l2 = 0; q2.on('load', () => l2++); await c2.route(/fonts\.g/, r => r.abort());
+    await q2.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? Promise.resolve(new Response('newer')) : f(u, o); });
+    await q2.goto(base); await q2.waitForTimeout(1500); check('a new version still refreshes the start page once', l2 === 2, l2);
+  }
   await p.goto(base + 'phlebotomy/'); check('modules get the student number', await p.inputValue('#pn') === '3');
-  await p.goto(base); await p.click('#rsno'); check('"not me" keeps the menu and clears the number', await p.isVisible('#menu') && !await p.isVisible('#rs') && await p.evaluate(() => !sessionStorage.getItem('labNum')));
+  await newTab(); await p.goto(base); await p.click('#rsno'); check('"not me" keeps the menu and clears the number', await p.isVisible('#menu') && !await p.isVisible('#rs') && await p.evaluate(() => !sessionStorage.getItem('labNum')));
   await p.click('#tourB'); await p.waitForSelector('#tour:not([hidden])'); await p.click('#tx'); check('tour opens and closes to the menu', await p.isVisible('#menu'));
   const m = await open({ viewport: { width: 360, height: 760 }, colorScheme: 'dark' }); await shot(m, 'menu-phone', true); check('no sideways scroll on a phone', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
