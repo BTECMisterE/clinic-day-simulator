@@ -38,6 +38,11 @@ The live clinic lets the whole class run one clinic together. The teacher opens 
 - `clinics/{code}/visits/{id}`: one fictional patient visit with a section per stage, and each student's score for their stage.
 - `teacherEmails/{email}`: the Google accounts that can act as teachers, and who added them. A signed-in teacher sees their own clinics listed and can reopen any of them.
 
+### Removing student names
+On a clinic's Class scores page, the teacher can click **Remove student names**. It deletes every `members` document (names and school emails), changes each student name on charts, holds and patient characters to Student 1, Student 2 and so on, and closes the clinic. Charts and scores stay. Download the CSV first if you need names for grades.
+
+Firebase Authentication still lists each Google account that has signed in. To remove those too, open Firebase console > Authentication > Users and delete the student accounts. They can sign in again later if needed.
+
 ### Rules in short
 - Only members of a clinic (and its teacher) can read it.
 - A student can take a free chart only at a stage that matches their job, write only that stage's section while holding it, and move it forward one stage only.
