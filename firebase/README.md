@@ -44,4 +44,4 @@ The live clinic lets the whole class run one clinic together. The teacher opens 
 - The Dr. Patel stage, creating patients, and moving charts back are teacher only.
 
 ### Tests
-`firebase/tests/rules.test.mjs` runs against the Firestore emulator (`npm i firebase-tools @firebase/rules-unit-testing firebase`, then `npx firebase emulators:exec --only firestore "node --test firebase/tests/rules.test.mjs"`). `firebase/tests/live-flow.js` is a Playwright run of one full visit with a teacher and four students against the emulators.
+`firebase/tests/rules.test.mjs` runs against the Firestore emulator (`npm i firebase-tools @firebase/rules-unit-testing firebase`, then `npx firebase emulators:exec --only firestore "node --test firebase/tests/rules.test.mjs"`). `firebase/tests/live-flow.js` is a Playwright run of one full visit with a teacher and four students against the emulators. `firebase/tests/live-guided.js` tests the guided chart with an in-memory stand-in for Firebase, so it needs no emulator: `npm i jsdom`, then `node firebase/tests/live-guided.js`.
