@@ -2,21 +2,22 @@
 //   set:  a shift type built into index.html (a value of the hidden Work list). Opens the sign-in form.
 //   href: a module with its own page, such as 'phlebotomy/'. Opens that page.
 //   name, text: what students see. ch: the textbook chapter, or leave it out. icon: a key in ICONS.
+//   amca: the AMCA category id (or ids) it practices, from progress.js. The daily study plan (plan.js) uses it.
 // List a module here only once its page is ready, so students never tap a dead link.
 window.MENU = [
   { group: 'Clinical skills', items: [
-    { set: 'vital', name: 'Vital signs', text: 'Take and chart 5 vital signs.', ch: 'Ch. 13', icon: 'heart' },
-    { set: 'bp', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
-    { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
-    { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
+    { set: 'vital', amca: '3.04', name: 'Vital signs', text: 'Take and chart 5 vital signs.', ch: 'Ch. 13', icon: 'heart' },
+    { set: 'bp', amca: '3.04', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
+    { href: 'phlebotomy/', amca: '3.03', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
+    { href: 'ekg/', amca: '3.02', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
     { href: 'specimens/', name: 'Specimen testing lab', text: 'Urine dipstick, strep and flu swabs, finger-stick glucose and stool cards.', ch: 'Ch. 24', icon: 'cup', did: 'Specimens: ', amca: '3.03' },
-    { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' },
+    { set: 'pick', amca: ['3.01', '3.05'], name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' },
     { href: 'education/', name: 'Patient education', text: 'Teach home care, diets, referrals and self-exams, and check understanding.', icon: 'talk', did: 'Patient education: ', amca: '4.03' }
   ] },
   { group: 'Front desk and charting', items: [
-    { set: 'all', name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
+    { set: 'all', amca: ['4.01', '4.02'], name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
     { set: 'free', name: 'Free charting', text: 'Open any made-up chart and practice. No tasks.', icon: 'chart' },
-    { href: 'insurance/', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' }
+    { href: 'insurance/', amca: '4.04', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' }
   ] },
   { group: 'Whole visits', items: [
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
