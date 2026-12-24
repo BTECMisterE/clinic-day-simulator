@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patient paperwork · Live clinic</title>
+<style>
+body{margin:0;font:15px/1.45 Arial,sans-serif;color:#17171a;background:#ececee}
+.ctl{max-width:820px;margin:20px auto;padding:16px 20px;background:#fff;border-radius:12px}
+.ctl h1{margin:0 0 8px;font-size:26px}.ctl label{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0}
+.ctl select{font:inherit;padding:6px;min-width:280px}.ctl button{font:600 15px Arial;padding:9px 16px;border:0;border-radius:8px;background:#a3161d;color:#fff;cursor:pointer;margin-top:8px}
+.page{background:#fff;max-width:760px;margin:20px auto;padding:36px 44px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:3px solid #17171a;padding-bottom:8px;margin-bottom:14px;font-size:13px}
+.ph h2{margin:0;font-size:20px;text-align:right}
+h3{font-size:15px;margin:16px 0 6px}ul{margin:4px 0;padding-left:22px}li{margin:3px 0}
+.ln{display:flex;gap:8px;align-items:flex-end;margin:10px 0}.ln span{white-space:nowrap;font-size:13px}.ln b{flex:1;border-bottom:1px solid #17171a;font-weight:400;min-height:1.3em;padding-left:4px}
+.sig{margin-top:26px}.small{font-size:12px;color:#444}
+.tb{width:100%;border-collapse:collapse;font-size:13px}.tb td,.tb th{border:1px solid #17171a;padding:6px;text-align:left;vertical-align:top}.tb td:nth-child(3){width:28%}
+.rx{position:relative;border:2px solid #17171a;padding:14px 18px;border-radius:6px}.rxsym{font-size:36px;margin:6px 0}
+.wm{position:absolute;top:44%;left:0;right:0;text-align:center;transform:rotate(-12deg);font-size:26px;font-weight:800;color:rgba(163,22,29,.18);pointer-events:none;margin:0}
+.card2{border:2px dashed #555;padding:12px 16px;margin:14px 0;border-radius:6px}
+.blank{height:320px;border:1px solid #999}
+.train{margin-top:20px;font-size:11px;color:#666;text-align:center}
+@media print{body{background:#fff}.ctl{display:none}.page{box-shadow:none;margin:0;padding:0 6px;max-width:none;page-break-after:always;break-after:page}}
+</style>
+</head>
+<body>
+<div class="ctl">
+  <h1>Patient paperwork</h1>
+  <p>Print a packet for each patient. The forms have the patient's name filled in and leave blanks for students to complete.</p>
+  <label for="who">Patient</label><select id="who"></select>
+  <div id="forms"></div>
+  <button type="button" id="print">Print</button>
+  <p class="small"><a href="./">Back to the live clinic</a></p>
+</div>
+<div id="out"></div>
+<script src="cases.js"></script>
+<script src="paperwork.js"></script>
+<script>
+(function () {
+  var L = window.LIVE, list = L.CASES.map(function (c) { return { id: c.id, name: c.chart.first + ' ' + c.chart.last, c: c }; });
+  // Characters the teacher made are handed over by the live clinic page.
+  try { (JSON.parse(localStorage.getItem('livePaperPersonas') || '[]') || []).forEach(function (p, i) { if (p && p.chart) list.push({ id: 'p' + i, name: p.chart.first + ' ' + p.chart.last + ' (character)', c: p }); }); } catch (e) {}
+  var who = document.getElementById('who'), forms = document.getElementById('forms'), out = document.getElementById('out');
+  who.innerHTML = '<option value="all">All patients</option>' + list.map(function (x) { return '<option value="' + x.id + '">' + x.name.replace(/</g, '&lt;') + '</option>'; }).join('');
+  var q = new URLSearchParams(location.search).get('id'); if (q && list.some(function (x) { return x.id === q; })) who.value = q;
+  forms.innerHTML = L.PAPER_ORDER.map(function (p) { return '<label><input type="checkbox" value="' + p[0] + '" checked> ' + p[1] + '</label>'; }).join('');
+  function draw() {
+    var only = [].slice.call(forms.querySelectorAll('input:checked')).map(function (i) { return i.value; });
+    var pick = who.value === 'all' ? list : list.filter(function (x) { return x.id === who.value; });
+    out.innerHTML = pick.map(function (x) { return L.packet(x.c, only); }).join('');
+  }
+  who.addEventListener('change', draw); forms.addEventListener('change', draw);
+  document.getElementById('print').addEventListener('click', function () { window.print(); });
+  draw();
+})();
+</script>
+</body>
+</html>

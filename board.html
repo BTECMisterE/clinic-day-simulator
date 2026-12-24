@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class leaderboard - Clinic Day Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light}
+body{font-family:Archivo,system-ui,sans-serif;margin:0;color:#17171a;background:#fff}
+.bar{background:#17171a;color:#fff;padding:10px 24px;font-weight:600}
+main{max-width:820px;margin:0 auto;padding:16px 24px 40px}
+textarea{width:100%;min-height:150px;font:16px monospace;padding:8px;border:1px solid #b9b9be;border-radius:6px}
+button{font:inherit;font-weight:600;padding:8px 16px;border-radius:6px;border:2px solid #17171a;background:#17171a;color:#fff;cursor:pointer;margin:8px 8px 0 0}
+button.quiet{background:#fff;color:#17171a}
+table{border-collapse:collapse;width:100%;margin-top:12px}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #dcdde0}
+tr:nth-child(1) td{font-weight:800}
+.bad{color:#a3161d}.small{font-size:14px;color:#55555c}
+@media print{.bar,.no-print{display:none}main{padding:0}}
+</style>
+</head>
+<body>
+<div class="bar">Clinic Day Simulator &middot; Class leaderboard</div>
+<main>
+<h1>Class leaderboard</h1>
+<div class="no-print">
+<p>Paste the rank codes from your students' paper sheets or Google Form answers, one or more per line. A rank code looks like <b>07-0150-QK</b> (number, XP, two check letters). Other text on the line is ignored, so you can paste whole form rows.</p>
+<label for="in"><b>Rank codes</b></label>
+<textarea id="in" spellcheck="false" placeholder="07-0150-QK&#10;12-0410-BT"></textarea>
+<button id="go">Rank the class</button><button class="quiet" id="pr">Print</button>
+<p class="small">Nothing is saved or sent. If a student has more than one code, their highest XP counts.</p>
+</div>
+<div id="out"></div>
+</main>
+<script src="game/game.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)};
+function run(){var best={},bad=[],re=/\b(\d{2})-(\d{4})-([A-Z]{2})\b/g,txt=$('in').value.toUpperCase(),m;
+ while((m=re.exec(txt))){var n=+m[1],xp=+m[2];if(n<1||n>31||CDG.chk(n,xp)!==m[3]){bad.push(m[0]);continue}if(!(n in best)||xp>best[n])best[n]=xp}
+ var rows=Object.keys(best).map(function(n){return{n:+n,xp:best[n]}}).sort(function(a,b){return b.xp-a.xp||a.n-b.n});
+ var h=rows.length?'<table><thead><tr><th>Place</th><th>Number</th><th>Rank</th><th>XP</th></tr></thead><tbody>'+rows.map(function(r,i){return'<tr><td>'+(i+1)+'</td><td>'+r.n+'</td><td>'+CDG.rankOf(r.xp).name+'</td><td>'+r.xp+'</td></tr>'}).join('')+'</tbody></table>':'<p>No valid rank codes found.</p>';
+ if(bad.length)h+='<p class="bad">These codes did not check out (a typo, or changed by hand): '+bad.join(', ')+'</p>';
+ $('out').innerHTML=h}
+$('go').addEventListener('click',run);$('pr').addEventListener('click',function(){window.print()});
+})();
+</script>
+</body>
+</html>
