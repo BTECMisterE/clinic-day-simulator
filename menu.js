@@ -22,7 +22,7 @@ window.MENU = [
   ] },
   { group: 'Study', items: [
     { set: 'chap', name: 'Chapter questions', text: 'Questions from every chapter you have been taught.', icon: 'book' },
-    { href: 'study/', name: 'CMAC study', text: '300 questions by exam topic, flashcards and timed practice exams.', icon: 'cap' }
+    { href: 'study/', name: 'CMAC study', text: '582 questions by exam topic or book chapter, flashcards and timed practice exams.', icon: 'cap' }
   ] }
 ];
 // Line icons on a 24 by 24 grid. The menu also has card ready for new modules.
