@@ -4,7 +4,7 @@
 // Needs firebase/config.js and game/game.js. Put <div data-acct></div> where the sign-in box should show.
 (function () {
 'use strict';
-var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_user', OUT = 'clinicday1_out', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_user', OUT = 'clinicday1_out', SEEN = 'clinicday1_seen', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // Emulator and test sign-in work on a developer's own computer only.
 var Q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
 var auth = null, db = null, user = null, teacher = false, pulled = false, pulling = false, cbs = [], note = '', timer = null;
@@ -37,6 +37,7 @@ function onUser(u) {
   user = g ? { uid: g.uid, name: ((g.displayName || g.email.split('@')[0]) + '').trim().slice(0, 80), email: g.email.toLowerCase() } : null;
   write(USER, user && { uid: user.uid, name: user.name });
   if (was !== id()) pulled = false;
+  if ((read(SEEN) || {}).who !== id()) write(SEEN, null);
   teacher = false; note = ''; changed(); sync(); checkTeacher();
 }
 // Approved teachers get a button to the Student progress page. The database rules protect the page itself.
@@ -108,7 +109,7 @@ function record(who, key, w) {
     groups: (w.groups || []).slice(0, 80).map(function (g) { var o = { l: String(g.l).slice(0, 160), ok: g.ok, n: g.n, p: !!g.p }; if (g.a) o.a = g.a; return o; }),
     missed: (w.missed || []).slice(0, 100).map(function (m) { return String(m).slice(0, 300); })
   };
-  write(OUT, o); soon();
+  write(OUT, o); see(o[who][key], key); soon();
 }
 // Adds up scored steps by AMCA category. The ids are in progress.js. Each step's a field holds its id.
 function byCat(R) { var o = null; R.forEach(function (r) { if (r.a == null) return; o = o || {}; var x = o[r.a] = o[r.a] || [0, 0]; if (r.ok) x[0]++; x[1]++; }); return o; }
@@ -138,10 +139,21 @@ function work() {
   var me = id(); if (!db || !user || !user.email) return Promise.reject(new Error('offline'));
   return doc().collection('work').get().then(function (q) {
     var m = {}; q.docs.forEach(function (d) { m[d.id] = d.data(); }); Object.assign(m, (read(OUT) || {})[me] || {});
-    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.at - a.at; });
+    if (id() === me) write(SEEN, { who: me, at: Date.now(), m: Object.keys(m).reduce(function (o, k) { o[k] = slim(m[k]); return o; }, {}) });
+    return list(m);
   });
 }
+function list(m) { return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.at - a.at; }); }
+// The same work with only what the scores need. It comes from a copy on this device, so opening the start page
+// does not read every record again. The copy is refreshed from the server after 12 hours, or when my.html opens.
+var HOLD = 12 * 3600 * 1000;
+function slim(w) { return { at: w.at, mode: w.mode, groups: (w.groups || []).map(function (g) { return { l: g.l, ok: g.ok, n: g.n, a: g.a }; }) }; }
+function see(w, k) { var s = read(SEEN); if (s && s.who === id()) { s.m[k] = slim(w); write(SEEN, s); } }
+function recent() {
+  var s = read(SEEN);
+  return s && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
+}
 
-window.ACCT = { work: work, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+window.ACCT = { work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
 paint();
 })();
