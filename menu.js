@@ -22,6 +22,7 @@ window.MENU = [
   ] },
   { group: 'Whole visits', items: [
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
+    { set: 'oops', name: 'When things go wrong', text: 'Three tasks with surprises: a phone call, a walk-in emergency and a blood draw that goes wrong.', icon: 'alert' },
     { set: 'day', name: 'Full clinic day', text: 'Front desk, exam room and chapter questions.', icon: 'clock' }
   ] },
   { group: 'Study', items: [
@@ -31,6 +32,7 @@ window.MENU = [
 ];
 // Line icons on a 24 by 24 grid. The menu also has card ready for new modules.
 window.MENU_ICONS = {
+  alert: 'M12 3l10 18H2zM12 10v5M12 18v.5',
   heart: 'M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
   gauge: 'M4 17a8 8 0 1 1 16 0M12 17l4-6M4 20h16',
   tube: 'M8 3h8M9 3v14a3 3 0 0 0 6 0V3M9 11h6',
