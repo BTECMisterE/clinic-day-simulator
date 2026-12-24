@@ -14,12 +14,14 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     check(x.name + ': chapter list only when it matters', await q.isVisible('#skipc') === ['visit', 'chap', 'day'].includes(x.set)); await q.click('#f button:text("Start")'); check(x.name + ': starts', await q.isVisible('#vWork') && (await cur(q)).set === x.set); await q.context().close(); }
   await p.click('[data-set=bp]'); await p.click('#mback'); check('back returns to the menu', await p.isVisible('#menu') && !await p.isVisible('#f'));
   await p.click('[data-set=visit]'); await p.click('#f button:text("Start")'); await p.waitForSelector('#vWork:not([hidden])');
-  await p.reload(); check('reload offers the saved shift beside the menu', await p.isVisible('#rs') && await p.isVisible('#menu')); await shot(p, 'menu-saved');
+  const newTab = () => p.evaluate(() => sessionStorage.removeItem('openShift'));
+  await p.reload(); check('reload in the same tab goes back to the open shift', await p.isVisible('#vWork') && !await p.isVisible('#vStart'));
+  await newTab(); await p.reload(); check('a new tab offers the saved shift beside the menu', await p.isVisible('#rs') && await p.isVisible('#menu')); await shot(p, 'menu-saved');
   await p.click('[data-set=bp]'); await p.click('#f button:text("Start")'); check('a different choice asks about the saved shift', /unfinished One patient visit/.test(await p.textContent('#skm'))); await shot(p, 'menu-ask');
   await p.click('#oldY'); check('continue opens the saved shift', (await cur(p)).set === 'visit');
   await p.click('#out'); check('sign out returns to the menu', await p.isVisible('#menu')); await p.click('[data-set=bp]'); await p.click('#f button:text("Start")'); await p.click('#oldN'); check('erase starts the new choice', (await cur(p)).set === 'bp');
   const as = u => p.evaluate(u => u ? localStorage.setItem('clinicday1_user', JSON.stringify({ uid: u, name: 'Ben' })) : localStorage.removeItem('clinicday1_user'), u);
-  await as('s3'); await p.reload(); check('another student is not offered the saved shift', !await p.isVisible('#rs')); await p.click('[data-set=vital]'); await p.click('#f button:text("Start")'); check('another student does not lose the saved shift', (await cur(p)).n === 's3' && await p.evaluate(() => JSON.parse(localStorage.getItem('clinicday1_ns9')).set === 'bp'));
+  await as('s3'); await p.reload(); check('another student in the same tab does not see the open shift', await p.isVisible('#menu') && !await p.isVisible('#rs')); await p.click('[data-set=vital]'); await p.click('#f button:text("Start")'); check('another student does not lose the saved shift', (await cur(p)).n === 's3' && await p.evaluate(() => JSON.parse(localStorage.getItem('clinicday1_ns9')).set === 'bp'));
   await p.click('#out'); check('save and exit offers the shift again', await p.isVisible('#rs')); await p.click('#rsno'); check('"not now" keeps the menu', await p.isVisible('#menu') && !await p.isVisible('#rs'));
   await as(null); await p.reload(); check('signed out: the sign-in button shows, no saved shift', await p.isVisible('[data-acct-do=in]') && !await p.isVisible('#rs')); await p.click('[data-set=bp]'); check('signed out: the form says nothing is saved', /not signed in/.test(await p.textContent('#who'))); await p.click('#mback');
   check('no student number is asked for', await p.locator('#num').count() === 0);
@@ -28,6 +30,50 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     for (let i = 0; i < 40 && !await q.isVisible('#vEnd'); i++) await q.click(await q.isVisible('#nx') ? '#nx' : '#fin');
     const r = await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')), w = Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s5)[0], all = s.res.flat(); return { done: w.done, all: all.length, sent: w.groups.reduce((a, g) => a + g.n, 0), missed: w.missed.length === all.filter(x => !x.ok).length, pos: w.missed.some(m => /right position for this exam/.test(m)), room: all.filter(x => x.g === 'S28').length === (w.groups.find(g => g.l === 'Patient intake') || {}).n }; });
     check('saved progress counts every step, patient position too', r.done && r.all === r.sent && r.missed && r.pos && r.room, JSON.stringify(r)); await q.context().close(); }
+  { // The server copy of menu.js differs from the cached one and answers slowly.
+    const c = await b.newContext(), q = await c.newPage(); let loads = 0; q.on('load', () => loads++); await c.route(/fonts\.g|gstatic/, r => r.abort());
+    await q.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? new Promise(r => setTimeout(() => r(new Response('newer')), 1500)) : f(u, o); });
+    await q.goto(base); await q.click('[data-set=day]'); await q.click('#f button:text("Start")'); await q.waitForTimeout(3000);
+    check('a new version does not reload over an open shift', loads === 1 && await q.isVisible('#vWork'));
+    const c2 = await b.newContext(), q2 = await c2.newPage(); let l2 = 0; q2.on('load', () => l2++); await c2.route(/fonts\.g|gstatic/, r => r.abort());
+    await q2.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? Promise.resolve(new Response('newer')) : f(u, o); });
+    await q2.goto(base); await q2.waitForTimeout(1500); check('a new version still refreshes the start page once', l2 === 2, l2);
+  }
+  { // An office pop-up arrives while a student is typing.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")'); await q.click('#pane [data-c]');
+    await q.click('#c_phone'); await q.clock.runFor(66000); check('pop-up opens over the chart', await q.isVisible('#pop'));
+    await q.keyboard.press('End'); await q.keyboard.type(' 9'); await q.keyboard.press('Space');
+    check('typing goes to the chart, not the pop-up', await q.isVisible('#pop') && (await q.inputValue('#c_phone')).includes(' 9'));
+    const ask = await q.textContent('#pop p'); await q.click('#pop [data-po="0"]'); check('an answer shows its result in the pop-up', await q.isVisible('#pop') && await q.textContent('#pop p') !== ask);
+    await q.click('#pop [data-po="ok"]'); check('Close puts the pop-up away and keeps the chart', !await q.isVisible('#pop') && await q.isVisible('#c_phone')); await c.close();
+  }
+  { // Every pop-up says right away whether the choice was the best one, and why.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")'); const bad = [];
+    for (let i = 0; i < 5; i++) for (const k of [0, 1]) { await q.evaluate(v => { const m = Math.random; Math.random = () => { Math.random = m; return v; }; }, (i + .5) / 5); await q.clock.fastForward(310000);
+      await q.click(`#pop [data-po="${k}"]`); const t = await q.textContent('#pop .fb'); if (k ? !/Not the best choice.*Best choice: .*Why: ./.test(t) : !/Right.*Why: ./.test(t)) bad.push(i + '/' + k + ' ' + t);
+      if (SHOTS && i === 3) await q.locator('#pop').screenshot({ path: path.join(SHOTS, 'pop-' + k + '.png') }); await q.click('#pop [data-po="ok"]'); }
+    check('an answered family call is kept for the call note', !!(await cur(q)).ui.call);
+    check('every pop-up gives feedback for both choices', !bad.length, bad.join(' | ')); await c.close();
+  }
+  { // Chapter questions, scope of practice included: feedback at once, and the first answer is the one that counts.
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=chap]'); await q.click('#f button:text("Start")');
+    await q.click('#asks [data-q="2"]'); const t = await q.textContent('#asks .fb'); check('a wrong answer shows the best choice and why', /Not the best choice.*Best choice: .*Why: ./.test(t), t);
+    check('the feedback is on screen', await q.evaluate(() => { const r = document.querySelector('#asks .fb').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+    check('the answer cannot be changed after the feedback', await q.isDisabled('#asks [data-q="0"]')); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, 'cq-wrong.png') });
+    await q.click('#fin'); check('the wrong answer is graded as missed', /: 0 of 1 /.test(await q.textContent('#rh'))); await q.click('#nx');
+    await q.click('#asks [data-q="0"]'); check('a right answer says so', /Right.*Why: ./.test(await q.textContent('#asks .fb'))); await q.click('#fin'); check('the right answer is graded', /: 1 of 1 /.test(await q.textContent('#rh'))); await c.close();
+  }
+  { // The chart button in the exam room must not pass for a step card.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=pick]'); await q.check('#sk_4'); await q.click('#f button:text("Start")'); await q.goto(base + 'menu.js');
+    await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')); s.tasks[0].idv = s.tasks[0].took = true; localStorage.setItem('clinicday1', JSON.stringify(s)); });
+    await q.goto(base); const look = x => q.locator(x).first().evaluate(e => getComputedStyle(e).backgroundColor);
+    check('chart button looks different from a step', await look('#pane [data-go]') !== await look('#pane [data-st]')); if (SHOTS) for (const w of [1280, 390]) for (const m of ['light', 'dark']) { await q.setViewportSize({ width: w, height: 1000 }); await q.emulateMedia({ colorScheme: m }); await q.locator('#pane').screenshot({ path: path.join(SHOTS, 'steps-' + w + '-' + m + '.png') }); }
+    await q.click('#pane [data-go]'); await q.click('#tabs [data-t=exam]'); check('steps are still there after a look at the chart', await q.isVisible('#pane [data-st]')); await c.close();
+  }
   await p.click('#tourB'); await p.waitForSelector('#tour:not([hidden])'); await p.click('#tx'); check('tour opens and closes to the menu', await p.isVisible('#menu'));
   const m = await open({ viewport: { width: 360, height: 760 }, colorScheme: 'dark' }); await shot(m, 'menu-phone', true); check('no sideways scroll on a phone', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
