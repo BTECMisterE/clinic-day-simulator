@@ -173,7 +173,7 @@ function work() {
   var me = id(); if (!db || !user || !user.email) return Promise.reject(new Error('offline'));
   return doc().collection('work').get().then(function (q) {
     var m = {}; q.docs.forEach(function (d) { m[d.id] = d.data(); }); Object.assign(m, (read(OUT) || {})[me] || {});
-    if (id() === me) write(SEEN, { who: me, at: Date.now(), m: Object.keys(m).reduce(function (o, k) { o[k] = slim(m[k]); return o; }, {}) });
+    if (id() === me) write(SEEN, { v: 2, who: me, at: Date.now(), m: Object.keys(m).reduce(function (o, k) { o[k] = slim(m[k]); return o; }, {}) });
     return list(m);
   });
 }
@@ -181,11 +181,11 @@ function list(m) { return Object.keys(m).map(function (k) { return m[k]; }).sort
 // The same work with only what the scores need. It comes from a copy on this device, so opening the start page
 // does not read every record again. The copy is refreshed from the server after 12 hours, or when my.html opens.
 var HOLD = 12 * 3600 * 1000;
-function slim(w) { return { at: w.at, mode: w.mode, groups: (w.groups || []).map(function (g) { return { l: g.l, ok: g.ok, n: g.n, a: g.a }; }) }; }
+function slim(w) { return { at: w.at, what: w.what, done: w.done, mode: w.mode, groups: (w.groups || []).map(function (g) { return { l: g.l, ok: g.ok, n: g.n, a: g.a }; }) }; }
 function see(w, k) { var s = read(SEEN); if (s && s.who === id()) { s.m[k] = slim(w); write(SEEN, s); } }
 function recent() {
   var s = read(SEEN);
-  return s && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
+  return s && s.v === 2 && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
 }
 
 window.ACCT = { teacher: function () { return teacher; }, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
