@@ -248,3 +248,63 @@ test('progress: teachers read and delete everyone, but do not edit', async () =>
   await assertSucceeds(deleteDoc(doc(tdb('teach'), 'progress/a/work/w1')));
   await assertSucceeds(deleteDoc(doc(tdb('teach'), 'progress/a')));
 });
+
+// ---------- Class assignments ----------
+const R = 'classrooms/AB12CD';
+const room = (uid, extra = {}) => ({ teacherUid: uid, teacherName: 'T', name: 'Period 2', open: true, at: 1, ...extra });
+const task = { title: 'Vital signs', match: 'Vital signs', exact: true, go: '#go=vital', due: '2027-01-15', at: 1 };
+const me = uid => ({ name: uid, email: uid + '@students.school.org', at: 1 });
+async function klass() { const t = tdb('teach'); await setDoc(doc(t, R), room('teach')); await setDoc(doc(t, R + '/assignments/a1'), task); return t; }
+
+test('only a teacher makes a class, and only as themselves', async () => {
+  await assertSucceeds(setDoc(doc(tdb('teach'), R), room('teach')));
+  await assertFails(setDoc(doc(db('s'), 'classrooms/ZZ99ZZ'), room('s')));
+  await assertFails(setDoc(doc(tdb('teach'), 'classrooms/ZZ99ZZ'), room('t2')));
+  await assertFails(setDoc(doc(tdb('teach'), 'classrooms/short'), room('teach')));
+});
+test('a class belongs to its teacher', async () => {
+  await klass();
+  await assertSucceeds(getDocs(query(collection(tdb('teach'), 'classrooms'), where('teacherUid', '==', 'teach'))));
+  await assertFails(getDocs(query(collection(tdb('t2'), 'classrooms'), where('teacherUid', '==', 'teach'))));
+  await assertFails(getDocs(collection(db('s'), 'classrooms')));
+  await assertFails(updateDoc(doc(tdb('t2'), R), { open: false }));
+  await assertFails(deleteDoc(doc(tdb('t2'), R)));
+  await assertFails(setDoc(doc(tdb('t2'), R + '/assignments/x'), task));
+  await assertFails(getDocs(collection(tdb('t2'), R + '/assignments')));
+  await assertFails(getDocs(collection(tdb('t2'), R + '/members')));
+});
+test('students see assignments only after joining, and only their own entry', async () => {
+  await klass();
+  await assertSucceeds(getDoc(doc(db('s'), R)));
+  await assertSucceeds(getDoc(doc(db('s'), R + '/members/s')));
+  await assertFails(getDocs(collection(db('s'), R + '/assignments')));
+  await assertFails(setDoc(doc(db('s'), 'myClasses/s/classrooms/AB12CD'), { at: 1 }));
+  await assertFails(setDoc(doc(db('s'), R + '/members/other'), me('other')));
+  await assertFails(setDoc(doc(db('s'), R + '/members/s'), { ...me('s'), email: 'x@y.z' }));
+  await assertFails(setDoc(doc(anon('q'), R + '/members/q'), me('q')));
+  await assertSucceeds(setDoc(doc(db('s'), R + '/members/s'), me('s')));
+  await assertSucceeds(setDoc(doc(db('s'), 'myClasses/s/classrooms/AB12CD'), { at: 1 }));
+  await assertSucceeds(getDocs(collection(db('s'), R + '/assignments')));
+  await assertSucceeds(getDocs(collection(db('s'), 'myClasses/s/classrooms')));
+  await assertFails(getDocs(collection(db('t'), 'myClasses/s/classrooms')));
+  await assertFails(getDocs(collection(db('s'), R + '/members')));
+  await assertFails(setDoc(doc(db('s'), R + '/assignments/a2'), task));
+  await assertFails(deleteDoc(doc(db('s'), R + '/assignments/a1')));
+});
+test('closing a class stops new students; removed students lose access', async () => {
+  const t = await klass();
+  await assertSucceeds(setDoc(doc(db('s'), R + '/members/s'), me('s')));
+  await assertSucceeds(updateDoc(doc(t, R), { open: false }));
+  await assertFails(setDoc(doc(db('n'), R + '/members/n'), me('n')));
+  await assertSucceeds(getDocs(collection(t, R + '/members')));
+  await assertSucceeds(deleteDoc(doc(t, R + '/members/s')));
+  await assertFails(getDocs(collection(db('s'), R + '/assignments')));
+  await assertFails(setDoc(doc(db('s'), R + '/members/s'), me('s')));
+});
+test('assignment fields are checked, and a teacher can delete the whole class', async () => {
+  const t = await klass();
+  await assertFails(setDoc(doc(t, R + '/assignments/a2'), { ...task, due: 'Friday' }));
+  await assertFails(setDoc(doc(t, R + '/assignments/a2'), { ...task, extra: 1 }));
+  await assertSucceeds(deleteDoc(doc(t, R + '/assignments/a1')));
+  await assertSucceeds(deleteDoc(doc(t, R)));
+});
