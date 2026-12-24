@@ -55,7 +55,7 @@ var ROUTES = {
 // Spots on the figure: letter, name, x, y.
 var SITES = [
   ['A', 'Deltoid', 100, 112], ['B', 'Back or side of the upper arm (triceps area)', 236, 140], ['C', 'Inner forearm', 76, 204],
-  ['D', 'Abdomen', 150, 196], ['E', 'Ventrogluteal', 204, 236], ['F', 'Vastus lateralis', 124, 316]
+  ['D', 'Abdomen', 150, 196], ['E', 'Ventrogluteal', 204, 236], ['F', 'Vastus lateralis', 115, 316]
 ];
 // [question, [right, wrong...], why]
 var EQUIP = [
