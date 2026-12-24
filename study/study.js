@@ -188,5 +188,7 @@ app.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'
 app.addEventListener('change', function (e) { if (e.target.id === 'nc') write(local, NOCLOCK, e.target.checked ? 1 : null); });
 // Signing in or out, or progress arriving from another computer, redraws the start screen but never interrupts a round.
 ACCT.onChange(function () { if (!G && $('[data-acct]')) { var y = scrollY; home(); scrollTo(0, y); } });
-home();
+// An assignment links straight to a book chapter, such as study/#c5.
+var go = (location.hash.match(/^#(c\d+)$/) || [])[1];
+if (go && CH[+go.slice(1) - 1]) topic(go); else home();
 })();
