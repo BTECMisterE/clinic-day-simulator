@@ -1,5 +1,6 @@
 // Game layer for Clinic Day Simulator: XP, ranks, badges and pop-ups.
-// Everything is saved on this device only, by student number. Nothing is sent anywhere.
+// Saved on this device by Google account. account.js copies it to the student's account.
+// A student who is not signed in ('guest') earns no XP.
 (function(){
 'use strict';
 var KEY='clinicday1_game';
@@ -43,7 +44,8 @@ var QUESTS=[
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
 
 function load(){var d=null;try{d=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!d||typeof d!=='object'||!d.p||typeof d.p!=='object')d={v:1,p:{}};return d}
-function store(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+function store(d){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}if(window.ACCT)ACCT.changed()}
+var off=function(S){return!S||S.demo||!S.n||S.n==='guest'};
 function player(d,n){var p=d.p[n];if(!p||typeof p!=='object')p=d.p[n]={};p.xp=Math.max(0,+p.xp||0);if(!p.badges||typeof p.badges!=='object')p.badges={};p.safe=+p.safe||0;p.notes=+p.notes||0;if(!Array.isArray(p.seen))p.seen=[];return p}
 function rankOf(xp){var i=0;while(i+1<RANKS.length&&xp>=RANKS[i+1][1])i++;var cur=RANKS[i],nx=RANKS[i+1];return{i:i,name:cur[0],from:cur[1],reward:cur[2]||'',to:nx?nx[1]:null,next:nx?nx[0]:null,nextReward:nx?nx[2]||'':''}}
 function today(o){var t=new Date();if(o)t.setDate(t.getDate()+o);return t.getFullYear()+'-'+('0'+(t.getMonth()+1)).slice(-2)+'-'+('0'+t.getDate()).slice(-2)}
@@ -63,7 +65,7 @@ function addXp(p,amt,ev){var before=rankOf(p.xp);p.xp+=amt;var after=rankOf(p.xp
 function gain(p,amt,why,ev){amt=Math.round(amt);if(amt<=0)return;ev.push({t:'xp',amt:amt,why:why});addXp(p,amt,ev);tick(p,'xp',amt,ev)}
 
 // Called when a task is finished and scored. R is the list of scored steps.
-function onTask(S,t,R){if(!S||S.demo||!t||!Array.isArray(R)||!R.length)return;var d=load(),p=player(d,S.n),ev=[];if(seen(p,gid(S)+':'+S.i))return;
+function onTask(S,t,R){if(off(S)||!t||!Array.isArray(R)||!R.length)return;var d=load(),p=player(d,S.n),ev=[];if(seen(p,gid(S)+':'+S.i))return;
  var m=S.mode==='practice'?0.5:1,right=R.filter(function(x){return x.ok}).length,all=right===R.length;
  gain(p,right*XP_STEP*m,right+' of '+R.length+' steps right',ev);
  if(all)gain(p,XP_PERFECT*m,'every step right',ev);
@@ -77,36 +79,36 @@ function onTask(S,t,R){if(!S||S.demo||!t||!Array.isArray(R)||!R.length)return;va
  store(d);show(ev);hud(S);revBox(p)}
 
 // Gives one badge outside a shift, such as from the phlebotomy lab.
-function award(n,id){var d=load(),ev=[];badge(player(d,n),id,ev);store(d);show(ev)}
+function award(n,id){if(off({n:n}))return;var d=load(),ev=[];badge(player(d,n),id,ev);store(d);show(ev)}
+
+// Joins progress from another computer (far) into this one. XP comes from whichever is further along.
+function merge(n,far){if(!far||typeof far!=='object')return;var d=load(),a=player(d,n),t={p:{f:far}},b=player(t,'f'),hi=b.xp>a.xp?b:a,lo=hi===b?a:b,o=JSON.parse(JSON.stringify(hi)),k;
+ for(k in lo.badges)if(!o.badges[k]||lo.badges[k]<o.badges[k])o.badges[k]=lo.badges[k];
+ o.notes=Math.max(a.notes,b.notes);o.safe=Math.max(a.safe,b.safe);o.seen=lo.seen.filter(function(x){return hi.seen.indexOf(x)<0}).concat(hi.seen).slice(-300);
+ if(lo.streak&&(!o.streak||lo.streak.last>o.streak.last||(lo.streak.last===o.streak.last&&lo.streak.n>o.streak.n)))o.streak=lo.streak;
+ if(lo.day&&(!o.day||lo.day.d>o.day.d))o.day=lo.day;else if(lo.day&&o.day&&lo.day.d===o.day.d){for(k in lo.day.c)o.day.c[k]=Math.max(o.day.c[k]||0,lo.day.c[k]);lo.day.done.forEach(function(x){if(o.day.done.indexOf(x)<0)o.day.done.push(x)})}
+ d.p[n]=o;store(d)}
 
 // Called when the shift report opens.
-function onEnd(S){if(!S||S.demo)return;var d=load(),p=player(d,S.n),ev=[];if(!seen(p,gid(S)+':end')){
+function onEnd(S){var bx=document.getElementById('gEnd');if(off(S)){if(bx)bx.innerHTML='';return}var d=load(),p=player(d,S.n),ev=[];if(!seen(p,gid(S)+':end')){
  var all=(S.res||[]).reduce(function(a,r){return a.concat(r||[])},[]);
  if(all.length){gain(p,XP_SHIFT*(S.mode==='practice'?0.5:1),'shift finished',ev);badge(p,'first',ev);if(all.every(function(x){return x.ok}))badge(p,'perfect',ev);tick(p,'shift',1,ev)}
  store(d);show(ev)}
- hud(S);var box=document.getElementById('gEnd');if(box)box.innerHTML=trophies(p,S.n)}
+ hud(S);var box=document.getElementById('gEnd');if(box)box.innerHTML=trophies(p)}
 
 function questHTML(p){var D=dayOf(p),st=p.streak&&(p.streak.last===today()||p.streak.last===today(-1))?p.streak.n:0;
  return'<h2>Today\'s quests</h2><ul class="gQ">'+questsFor(D.d).map(function(q){var c=Math.min(D.c[q[0]]||0,q[2]),ok=D.done.indexOf(q[0])>=0;return'<li class="'+(ok?'got':'')+'"><span>'+(ok?'Done':c+' / '+q[2])+'</span>'+esc(q[1])+' <i>+'+q[3]+' XP</i></li>'}).join('')+'</ul><p class="small">Day streak: <b>'+st+'</b> '+(st===1?'day':'days')+'. New quests every day.</p>'}
 // Quest panel on the task review screen, above Next task.
 function revBox(p){var v=document.getElementById('vRev'),nx=document.getElementById('nx');if(!v||!nx)return;var b=document.getElementById('gRev');if(!b){b=document.createElement('div');b.id='gRev';v.insertBefore(b,nx)}b.innerHTML=questHTML(p)}
-// Rank code for the class board: number, XP and two check letters, e.g. 07-0150-QK.
-function chk(n,xp){var h=(n*7919+xp*104729+17)>>>0,A='ABCDEFGHJKLMNPQRSTUVWXYZ';return A[h%24]+A[Math.floor(h/24)%24]}
-function rankCode(n,xp){return('0'+n).slice(-2)+'-'+('000'+xp).slice(-4)+'-'+chk(n,xp)}
-// Leaderboard of every student number that has played on this device.
-function boardHTML(me){var d=load(),rows=Object.keys(d.p).map(function(n){return{n:+n,xp:Math.max(0,+d.p[n].xp||0)}}).filter(function(r){return r.n>=1&&r.n<=31&&r.xp>0}).sort(function(a,b){return b.xp-a.xp||a.n-b.n}).slice(0,10);
- if(!rows.length)return'';return'<h2>Leaderboard on this device</h2><table class="gLb"><thead><tr><th>Place</th><th>Number</th><th>Rank</th><th>XP</th></tr></thead><tbody>'+rows.map(function(r,i){return'<tr'+(r.n===me?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+r.n+'</td><td>'+esc(rankOf(r.xp).name)+'</td><td>'+r.xp+'</td></tr>'}).join('')+'</tbody></table>'}
-function startBoard(){var v=document.getElementById('vStart');if(!v)return;var b=document.getElementById('gStart');if(!b){b=document.createElement('div');b.id='gStart';b.className='wrap';v.appendChild(b)}b.innerHTML=boardHTML(0)}
-function trophies(p,n){var r=rankOf(p.xp);
+function trophies(p){var r=rankOf(p.xp);
  var head='<h2>Your rank</h2><p class="gRank"><b>'+esc(r.name)+'</b> &middot; '+p.xp+' XP'+(r.to?' &middot; '+(r.to-p.xp)+' XP to '+esc(r.next):' &middot; top rank')+'</p>';
  var list=BADGES.map(function(b){var got=p.badges[b[0]];return'<li class="gB'+(got?' got':'')+'"><b>'+esc(b[1])+'</b><span>'+esc(b[2])+'</span><i>'+(got?'Earned':'Locked')+'</i></li>'}).join('');
  if(r.reward)head+='<p>Your reward: <b>'+esc(r.reward)+'</b>. Show this screen to your teacher.</p>';if(r.nextReward)head+='<p>Next reward at '+esc(r.next)+': '+esc(r.nextReward)+'</p>';
- head+='<p>Rank code for the class board: <b class="gCode">'+rankCode(n,p.xp)+'</b>. Copy it onto your paper sheet with your progress code.</p>';
- return head+questHTML(p)+boardHTML(n)+'<h2>Badges</h2><ul class="gBadges">'+list+'</ul>'}
+ return head+questHTML(p)+'<h2>Badges</h2><ul class="gBadges">'+list+'</ul>'}
 
 // Rank and XP bar in the top bar.
 function hud(S){var bar=document.getElementById('bar');if(!bar)return;var h=document.getElementById('gHud');
- if(!S||S.demo){if(h)h.hidden=true;if(!S)startBoard();return}
+ if(off(S)){if(h)h.hidden=true;return}
  if(!h){h=document.createElement('span');h.id='gHud';var out=document.getElementById('out');bar.insertBefore(h,out||null)}
  var p=player(load(),S.n),r=rankOf(p.xp),pct=r.to?Math.round((p.xp-r.from)/(r.to-r.from)*100):100,key=r.name+'|'+p.xp;
  h.hidden=false;if(h.dataset.k===key)return;h.dataset.k=key;
@@ -129,11 +131,10 @@ var css=document.createElement('style');css.textContent=
  '.gT-badge{border-left-color:#56ccf2}.gT span{font-weight:400;font-size:14px}'+
  '@keyframes gIn{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}'+
  '@media (prefers-reduced-motion:reduce){.gT{animation:none}}'+
- '.gLb{border-collapse:collapse;min-width:280px}.gLb th,.gLb td{text-align:left;padding:4px 12px 4px 0;border-bottom:1px solid #dcdde0}.gLb tr.me{font-weight:700;background:#fff3cd;color:#17171a}.gCode{font-family:monospace;font-size:18px;letter-spacing:1px}#gStart{padding-bottom:24px}'+
  '#gEnd{margin-top:20px}#gEnd h2{margin-top:18px}.gRank{font-size:18px}.gBadges{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}'+
  '.gB{border:1px solid #c9cbd0;border-radius:8px;padding:8px 10px;opacity:.55}.gB.got{opacity:1;border-color:#f2c94c;border-width:2px}'+
  '.gB b,.gB span,.gB i{display:block}.gB span{font-size:14px}.gB i{font-size:13px;font-style:normal;margin-top:4px}';
 document.head.appendChild(css);
 
-window.CDG={chk:chk,onTask:onTask,onEnd:onEnd,award:award,hud:hud,rankOf:rankOf,_load:load};
+window.CDG={gid:gid,merge:merge,get:function(n){return player(load(),n)},onTask:onTask,onEnd:onEnd,award:award,hud:hud,rankOf:rankOf,_load:load};
 })();

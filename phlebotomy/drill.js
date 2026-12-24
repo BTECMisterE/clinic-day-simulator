@@ -1,5 +1,6 @@
 // Phlebotomy lab: four short games and a tube guide. Facts live in data.js.
-// Saved on this device only: best scores and missed tubes. XP goes through game/game.js when a student number is set.
+// Saved on this device only: best scores and missed tubes. When the student is signed in, account.js saves
+// each finished round and game/game.js adds XP.
 (function () {
 'use strict';
 var D = window.PHLEB, T = D.TUBES, app = document.getElementById('app'), KEY = 'clinicday1_phleb';
@@ -21,8 +22,8 @@ function byRank(a, b) { return T[a].rank - T[b].rank; }
 var mem = null;
 function load() { if (mem) return mem; var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!d || typeof d !== 'object') d = {}; if (!d.p || typeof d.p !== 'object') d.p = {}; return d; }
 function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); mem = null; } catch (e) { mem = d; } }
-function num() { var n = 0; try { n = +sessionStorage.getItem('labNum') || 0; } catch (e) {} return n >= 1 && n <= 31 ? n : 0; }
-function mine(d) { var k = num() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; if (!p.best || typeof p.best !== 'object') p.best = {}; if (!p.miss || typeof p.miss !== 'object') p.miss = {}; return p; }
+function who() { return ACCT.id(); }
+function mine(d) { var k = who() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; if (!p.best || typeof p.best !== 'object') p.best = {}; if (!p.miss || typeof p.miss !== 'object') p.miss = {}; return p; }
 function untimed() { return !!load().untimed; }
 function missed(id, right) { var d = load(), m = mine(d).miss; m[id] = Math.max(0, Math.min(5, (+m[id] || 0) + (right ? -1 : 1))); store(d); }
 
@@ -45,16 +46,15 @@ function focusHead() { var h = $('[data-f]'); if (h) h.focus({ preventScroll: tr
 
 // ---- start screen ----
 function home() {
-  stopAll(); G = null; var d = load(), p = mine(d), n = num();
+  stopAll(); G = null; var d = load(), p = mine(d), n = who();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Phlebotomy lab</h1><p>Drill tube colors, the order of draw and needle technique before you practice on a training arm.</p></div>' +
-    '<div class="setup"><label>Your number <input type="number" id="pn" min="1" max="31" inputmode="numeric" value="' + (n || '') + '" placeholder="1 to 31"></label>' +
-    '<label><input type="checkbox" id="ut"' + (d.untimed ? ' checked' : '') + '> No clocks</label>' +
-    '<span class="small" id="pmsg">' + (n ? 'Playing as number ' + n + '. Your first finished round of each game each day earns XP.' : 'Add your number to earn XP, or play without it.') + '</span></div>' +
+    '<div data-acct></div><div class="setup"><label><input type="checkbox" id="ut"' + (d.untimed ? ' checked' : '') + '> No clocks</label>' +
+    (n ? '<span class="small">Your first finished round of each game each day earns XP.</span>' : '') + '</div>' +
     '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k];
       return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Play ' + g.n.replace('?', '') + '</button></section>'; }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the tube guide</button></div>' +
     '<p class="small">Labs differ. If your lab\'s chart says something else, follow the lab. Practice here does not replace supervised draws. Every patient is made up.</p>';
-  hud();
+  ACCT.paint(); hud();
 }
 function art(k) {
   var s = function (ids) { return ids.map(function (id, i) { return '<g transform="translate(' + (i * 40) + ' 0)">' + tubeSvg(id).replace(/<\/?svg[^>]*>/g, '') + '</g>'; }).join(''); };
@@ -63,14 +63,15 @@ function art(k) {
   if (k === 'draw') return '<svg viewBox="0 0 204 120" aria-hidden="true"><path d="M0 62h204v58H0z" fill="#dba884"/><path d="M0 92h204" stroke="#5a78b5" stroke-width="16"/>' + needle(96, 88, 24, 78) + '</svg>';
   return '<svg viewBox="0 0 204 120" aria-hidden="true"><circle cx="102" cy="60" r="50" fill="#f2c94c" stroke="#17171a" stroke-width="3"/><path d="M102 30v36" stroke="#17171a" stroke-width="10" stroke-linecap="round"/><circle cx="102" cy="86" r="6" fill="#17171a"/></svg>';
 }
-function hud() { var n = num(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 }); }
+function hud() { var n = who(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 }); }
 
 // ---- results, shared by every game ----
 // R is a list of {s: what was scored, ok, why}.
 function finish(k, R) {
   stopAll(); var d = load(), p = mine(d), right = R.filter(function (r) { return r.ok; }).length, b = p.best[k], best = !b || right / R.length > b[0] / b[1];
   if (best) p.best[k] = [right, R.length]; store(d);
-  var n = num();
+  var n = who();
+  if (n) ACCT.round('Phlebotomy: ' + GAMES[k].n, R);
   if (n && window.CDG) {
     var t = new Date(), day = t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate();
     // A fixed id per game and day means replays do not add XP. Practice mode is half XP.
@@ -356,7 +357,7 @@ app.addEventListener('input', function (e) {
 });
 app.addEventListener('change', function (e) {
   if (e.target.id === 'ut') { var d = load(); d.untimed = e.target.checked; store(d); }
-  if (e.target.id === 'pn') { var n = +e.target.value; try { if (n >= 1 && n <= 31 && n % 1 === 0) sessionStorage.setItem('labNum', n); else sessionStorage.removeItem('labNum'); } catch (x) {} home(); if (e.target.value && !num()) $('#pmsg').textContent = 'Use a number from 1 to 31.'; }
 });
+ACCT.onChange(function () { if (G) hud(); else if ($('.games')) home(); });
 home();
 })();

@@ -10,7 +10,7 @@ class Loader extends ResourceLoader {
   fetch(url) {
     const u = new URL(url);
     if (u.host === 'sdk.local') return Promise.resolve(u.pathname.endsWith('firebase-app-compat.js') ? FAKE : Buffer.from(''));
-    if (u.host === 'test.local') return Promise.resolve(fs.readFileSync(path.join(REPO, u.pathname)));
+    if (u.host === 'localhost') return Promise.resolve(fs.readFileSync(path.join(REPO, u.pathname)));
     return Promise.resolve(Buffer.from(''));
   }
 }
@@ -20,7 +20,7 @@ async function page(name, q) {
   vc.on('jsdomError', e => errs.push(name + ': ' + (e.message || e)));
   vc.on('error', e => errs.push(name + ' console: ' + e));
   const html = fs.readFileSync(path.join(REPO, 'live/index.html'), 'utf8');
-  const dom = new JSDOM(html, { url: 'http://test.local/live/index.html?sdk=http://sdk.local/&emu=x' + q, runScripts: 'dangerously', resources: new Loader(), virtualConsole: vc, pretendToBeVisual: true,
+  const dom = new JSDOM(html, { url: 'http://localhost/live/index.html?sdk=http://sdk.local/&emu=x' + q, runScripts: 'dangerously', resources: new Loader(), virtualConsole: vc, pretendToBeVisual: true,
     beforeParse(w) { w.__SHARED = SHARED; w.open = () => null; } });
   const p = { name, dom, w: dom.window, d: dom.window.document };
   await wait(p, 'h1');
