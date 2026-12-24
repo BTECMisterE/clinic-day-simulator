@@ -32,7 +32,7 @@ A teacher makes a class on `assignments.html` (linked from the start page and th
 - `classrooms/{code}/assignments/{id}`: what was assigned and when it is due.
 - `myClasses/{uid}/classrooms/{code}`: the classes a student has joined.
 
-To make a new module assignable, add `did` to its line in `menu.js`: the start of the name it passes to `ACCT.round`.
+To make a new module assignable, add `did` to its line in `menu.js`: the start of the name it passes to `ACCT.round`. The first four modules are listed in `assign.js`.
 
 These need the newest `firebase/firestore.rules`. Until they are published, students see no assignment box and everything else works as before. `firebase/tests/assign-flow.js` tests the whole flow against the emulators (run it like `progress-flow.js`).
 

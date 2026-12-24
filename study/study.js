@@ -8,6 +8,8 @@ T.forEach(function (t) { t.questions.forEach(function (q) { var o = { id: q[0], 
 // A set is a list of questions to practice: a topic (its number in T) or a book chapter ('c' and its number).
 var CH = window.STUDY.chapters.map(function (n, i) { return { v: 'c' + (i + 1), name: 'Chapter ' + (i + 1) + ', ' + n, head: 'Medical Assisting: The Basics', list: Q.filter(function (q) { return q.ch === i + 1; }) }; });
 function set(v) { var t = T[v]; return t ? { v: v, name: t.name, head: t.domain, list: ofTopic(t), exam: t.weight } : CH[+v.slice(1) - 1]; }
+// An assignment links straight to a book chapter, such as study/#c5. This runs once the start screen is drawn.
+document.addEventListener('DOMContentLoaded', function () { var go = (location.hash.match(/^#(c\d+)$/) || [])[1]; if (go && CH[+go.slice(1) - 1]) topic(go); });
 var DOMAINS = T.map(function (t) { return t.domain; }).filter(function (d, i, a) { return a.indexOf(d) === i; });
 // The real exam is 175 questions in 150 minutes. The short one runs at the same pace.
 var EXAMS = { short: { n: 'CMAC practice exam', len: 50, min: 43 }, full: { n: 'Full CMAC practice exam', len: 175, min: 150 } };
@@ -188,7 +190,5 @@ app.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'
 app.addEventListener('change', function (e) { if (e.target.id === 'nc') write(local, NOCLOCK, e.target.checked ? 1 : null); });
 // Signing in or out, or progress arriving from another computer, redraws the start screen but never interrupts a round.
 ACCT.onChange(function () { if (!G && $('[data-acct]')) { var y = scrollY; home(); scrollTo(0, y); } });
-// An assignment links straight to a book chapter, such as study/#c5.
-var go = (location.hash.match(/^#(c\d+)$/) || [])[1];
-if (go && CH[+go.slice(1) - 1]) topic(go); else home();
+home();
 })();

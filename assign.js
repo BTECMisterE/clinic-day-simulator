@@ -13,13 +13,15 @@ var dueEnd = function (a) { return new Date(a.due + 'T23:59:59.999').getTime(); 
 var safeGo = function (g) { return /^(#go=\w+|[a-z0-9-]+\/(#c\d+)?)$/.test(g) ? g : ''; };
 
 // What a teacher can assign. A menu.js line is assignable if it is a shift type (set), or a module page
-// that names the start of its saved rounds (did). Free charting saves nothing, so it cannot be checked.
+// whose saved rounds start with a known name: listed here, or given as did on its menu.js line.
+// Free charting saves nothing, so it cannot be checked.
+var DID = { 'phlebotomy/': 'Phlebotomy: ', 'ekg/': 'EKG: ', 'insurance/': 'Insurance: ', 'study/': 'CMAC study: ' };
 function activities() {
   var out = [];
   (window.MENU || []).forEach(function (g) {
     g.items.forEach(function (x) {
       if (x.set && x.set !== 'free') out.push({ title: x.name, match: x.name, exact: true, go: '#go=' + x.set });
-      else if (x.href && x.did) out.push({ title: x.name, match: x.did, exact: false, go: x.href });
+      else if (x.href && (x.did || DID[x.href])) out.push({ title: x.name, match: x.did || DID[x.href], exact: false, go: x.href });
     });
   });
   return out;

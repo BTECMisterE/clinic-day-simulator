@@ -1,21 +1,20 @@
 // The practice menu on the start page. To add a module, add one line to the group it fits.
 //   set:  a shift type built into index.html (a value of the hidden Work list). Opens the sign-in form.
 //   href: a module with its own page, such as 'phlebotomy/'. Opens that page.
-//   did: for a module page, how its saved rounds start (the name passed to ACCT.round). Teachers can then assign it.
 //   name, text: what students see. ch: the textbook chapter, or leave it out. icon: a key in ICONS.
 // List a module here only once its page is ready, so students never tap a dead link.
 window.MENU = [
   { group: 'Clinical skills', items: [
     { set: 'vital', name: 'Vital signs', text: 'Take and chart 5 vital signs.', ch: 'Ch. 13', icon: 'heart' },
     { set: 'bp', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
-    { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube', did: 'Phlebotomy: ' },
-    { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg', did: 'EKG: ' },
+    { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
+    { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
     { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' }
   ] },
   { group: 'Front desk and charting', items: [
     { set: 'all', name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
     { set: 'free', name: 'Free charting', text: 'Open any made-up chart and practice. No tasks.', icon: 'chart' },
-    { href: 'insurance/', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card', did: 'Insurance: ' }
+    { href: 'insurance/', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' }
   ] },
   { group: 'Whole visits', items: [
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
@@ -23,7 +22,7 @@ window.MENU = [
   ] },
   { group: 'Study', items: [
     { set: 'chap', name: 'Chapter questions', text: 'Questions from every chapter you have been taught.', icon: 'book' },
-    { href: 'study/', name: 'CMAC study', text: '582 questions by exam topic or book chapter, flashcards and timed practice exams.', icon: 'cap', did: 'CMAC study: ' }
+    { href: 'study/', name: 'CMAC study', text: '582 questions by exam topic or book chapter, flashcards and timed practice exams.', icon: 'cap' }
   ] }
 ];
 // Line icons on a 24 by 24 grid. The menu also has card ready for new modules.
