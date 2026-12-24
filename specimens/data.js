@@ -63,7 +63,7 @@ var STATIONS = {
       glovesQ(), expiry('bottles of reagent strips'), qc(),
       c('Dip correctly', 'How do you wet the strip?', ['Dip all pads briefly, pull it out, draw the edge along the rim and hold it level', 'Leave it standing in the cup for 2 minutes', 'Drip urine on the top pad and let it run down'], 'A long soak washes chemicals out of the pads, and runoff mixes the colors.'),
       { t: 'time', s: 'Glucose read on time', q: 'The strip is wet. Read the glucose pad at 30 seconds.', from: 30, to: 40, speed: 4, o: ['30 seconds', 'Right away', '5 minutes'], why: 'Each pad has its own read time on the bottle. Glucose is 30 seconds, and leukocytes are last at 2 minutes.' },
-      { t: 'strip', s: 'Strip read correctly', bad: bad },
+      { t: 'strip', s: 'Strip read correctly', bad: bad, why: 'Hold the strip level beside the bottle chart and match each pad to the row with its own name, at its own read time.' },
       report(bad.length ? 'abnormal on ' + bad.length + ' pad' + (bad.length > 1 ? 's' : '') : 'normal on every pad'),
       chart('urine dip', bad.length ? 'with each abnormal pad and its value' : 'all pads normal')
     ] };

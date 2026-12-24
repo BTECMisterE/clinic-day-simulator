@@ -9,7 +9,7 @@ window.MENU = [
     { set: 'bp', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
     { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
     { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
-    { href: 'specimens/', name: 'Specimen testing lab', text: 'Urine dipstick, strep and flu swabs, finger-stick glucose and stool cards.', ch: 'Ch. 24', icon: 'cup' },
+    { href: 'specimens/', name: 'Specimen testing lab', text: 'Urine dipstick, strep and flu swabs, finger-stick glucose and stool cards.', ch: 'Ch. 24', icon: 'cup', did: 'Specimens: ', amca: '3.03' },
     { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' }
   ] },
   { group: 'Front desk and charting', items: [
