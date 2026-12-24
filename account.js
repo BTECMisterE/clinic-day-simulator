@@ -1,7 +1,8 @@
 // Google sign-in and saved progress, shared by the start page and every practice module.
 // Signed in: XP, badges and finished work go to Firestore under the student's Google account.
 // Not signed in: everything still works, but nothing is saved for the teacher.
-// Needs firebase/config.js and game/game.js. Put <div data-acct></div> where the sign-in box should show.
+// Needs firebase/config.js and game/game.js. The page needs a .bar at the top for the initials icon.
+// Put <div data-acct></div> where the sign-in box should show.
 (function () {
 'use strict';
 var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_user', OUT = 'clinicday1_out', SEEN = 'clinicday1_seen', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -40,10 +41,10 @@ function onUser(u) {
   if ((read(SEEN) || {}).who !== id()) write(SEEN, null);
   teacher = false; note = ''; changed(); sync(); checkTeacher();
 }
-// Approved teachers get a button to the Student progress page. The database rules protect the page itself.
+// Approved teachers get a button to the Student progress page (tracker.js). The database rules protect the page itself.
 function checkTeacher() {
   if (!user) return; var me = user.uid;
-  db.collection('teacherEmails').doc(user.email).get().then(function (d) { if (id() === me && d.exists) { teacher = true; paint(); } }, function () {});
+  db.collection('teacherEmails').doc(user.email).get().then(function (d) { if (id() === me && d.exists) { teacher = true; changed(); } }, function () {});
 }
 var ready = connect().catch(function () { say('Could not reach Google. Check the internet, then reload the page.'); return false; });
 
@@ -120,18 +121,51 @@ function round(what, R, secs) {
   record(id(), 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { what: what, mode: 'shift', done: true, secs: secs, groups: [{ l: what, ok: ok, n: R.length, p: ok / R.length >= 0.8, a: byCat(R) }], missed: R.filter(function (r) { return !r.ok; }).map(function (r) { return r.s; }) });
 }
 
-// ---- the sign-in box ----
+// ---- the initials icon and the sign-in box ----
+// Signed in: an icon with the person's initials sits at the left of the page's .bar. It opens a pop-up with who is signed in.
+// Signed out: the [data-acct] box on the page asks them to sign in, because nothing is saved until they do.
+var open = false;
+function initials(n) {
+  var c = n.split(','); if (c.length === 2) n = c[1] + ' ' + c[0];
+  var w = n.split(/\s+/).map(function (x) { return x.replace(/[^\p{L}\p{N}]/gu, ''); }).filter(Boolean), one = function (x) { return Array.from(x)[0].toUpperCase(); };
+  return w.length ? one(w[0]) + (w.length > 1 ? one(w[w.length - 1]) : '') : '?';
+}
+function icon() {
+  var bar = document.querySelector('.bar'); if (!bar) return;
+  var el = bar.querySelector('.acctw');
+  if (!user) { open = false; if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('span'); el.className = 'acctw'; bar.insertBefore(el, bar.firstChild);
+    el.innerHTML = '<button type="button" class="acctic" aria-controls="acctpop"></button><span class="acctpop" id="acctpop" role="group" aria-label="Your account"></span>';
+  }
+  var b = el.firstChild, p = el.lastChild, out = p.querySelector('[data-acct-do]') === document.activeElement;
+  b.innerHTML = esc(initials(user.name)) + (note ? '<i aria-hidden="true">!</i>' : '');
+  b.setAttribute('aria-label', 'Your account: ' + user.name + (note ? '. ' + note : '')); b.setAttribute('aria-expanded', open); b.title = user.name;
+  p.hidden = !open;
+  p.innerHTML = '<span>Signed in as <b>' + esc(user.name) + '</b></span>' + (user.email ? '<span class="accte">' + esc(user.email) + '</span>' : '') +
+    '<span role="status">' + (note ? '<b>' + esc(note) + '</b>' : 'Your progress is saved to your Google account.') + '</span><button type="button" data-acct-do="out">Sign out</button>';
+  if (out && open) p.lastChild.focus();
+}
+function toggle(on) { if (open !== on) { open = on; icon(); } }
 function paint() {
+  icon();
   [].forEach.call(document.querySelectorAll('[data-acct]'), function (el) {
-    var t = el.dataset.acct === 'teacher';
-    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : (teacher ? '<a class="acctbtn" href="' + HOME + 'board.html">Student progress (teachers)</a> ' : '') + '<a class="acctmine" href="' + HOME + 'my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
-      '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in with any Google account to save your progress.</b> The teachers who run this site can see your name, email and scores. Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
+    // Signed in, the box holds only a problem to report, and is hidden when there is none.
+    el.classList.toggle('acctin', !!user); el.hidden = !!user && !note;
+    el.innerHTML = (user ? '' : '<span>' + (el.dataset.acct === 'teacher' ? 'Sign in with your teacher Google account.' : '<b>Sign in with any Google account to save your progress.</b> The teachers who run this site can see your name, email and scores. Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
       '<span class="acctmsg" role="status">' + esc(note) + '</span>';
   });
 }
+document.addEventListener('click', function (e) { var t = e.target; if (!t.closest) return; if (t.closest('.acctic')) toggle(!open); else if (!t.closest('.acctpop')) toggle(false); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && open) { toggle(false); document.querySelector('.acctic').focus(); } });
 document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-acct-do]'); if (b) { if (b.dataset.acctDo === 'in') signIn(); else signOut(); } });
 var css = document.createElement('style');
-css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctbtn{background:#1b5fae;color:#fff;font-weight:700;text-decoration:none;border-radius:8px;padding:10px 16px}[data-acct] .acctbtn:hover,[data-acct] .acctbtn:focus{background:#134a8a;color:#fff}[data-acct] .acctmine{order:1;flex:1 1 100%;box-sizing:border-box;background:#a3151d;color:#fff;text-decoration:none;border-radius:10px;padding:14px 18px;text-align:center}[data-acct] .acctmine b{display:block;font-size:20px}[data-acct] .acctmine span{display:block;font-size:15px;margin-top:2px}[data-acct] .acctmine:hover,[data-acct] .acctmine:focus{background:#7d0f15;color:#fff}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
+css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct][hidden]{display:none}[data-acct].acctin{border:0;padding:0}[data-acct] span{flex:0 1 auto}' +
+  '[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}' +
+  '.bar .acctw{position:relative;display:inline-block;vertical-align:middle;margin:-7px 12px -7px 0}.bar .acctic{position:relative;box-sizing:border-box;width:38px;height:38px;min-height:0;padding:0;border:2px solid #fff;border-radius:50%;background:#1b5fae;color:#fff;font:700 15px/1 Archivo,Arial,sans-serif;cursor:pointer}.bar .acctic::after{content:"";position:absolute;inset:-6px}.bar .acctic:hover{background:#134a8a}.bar .acctic:focus-visible{outline:3px solid #8fc1ff;outline-offset:2px}' +
+  '.bar .acctic i{position:absolute;top:-7px;right:-7px;width:18px;height:18px;border-radius:50%;background:#ffe08a;color:#17171a;font:800 13px/18px Arial,sans-serif}' +
+  '.bar .acctpop{position:absolute;top:calc(100% + 10px);left:0;z-index:60;display:grid;gap:6px;box-sizing:border-box;width:290px;max-width:calc(100vw - 32px);padding:14px 16px;border:2px solid #b9b9be;border-radius:10px;background:#fff;color:#17171a;font-size:15px;font-weight:400;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 8px 24px rgba(0,0,0,.25)}.bar .acctpop[hidden]{display:none}.bar .accte{color:#55555c;font-size:14px}' +
+  '.bar .acctpop button{justify-self:start;margin-top:4px;min-height:40px;padding:7px 14px;border:2px solid #17171a;border-radius:6px;background:#fff;color:#17171a;font:600 15px/1.3 Archivo,Arial,sans-serif;cursor:pointer}';
 document.head.appendChild(css);
 
 // The signed-in student's own saved work, newest first, with anything still waiting to be sent.
@@ -154,6 +188,6 @@ function recent() {
   return s && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
 }
 
-window.ACCT = { work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+window.ACCT = { teacher: function () { return teacher; }, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
 paint();
 })();
