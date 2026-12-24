@@ -14,8 +14,14 @@ Students sign in with their school Google account on the start page. After each 
 - Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there.
 - XP and scores are worked out in the student's browser, so a determined student could fake them. Treat them as practice records, not test grades.
 
+### Strengths by AMCA category (progress.js, my.html, board.html)
+- Each graded step counts toward one category of the 2021 CMAC exam blueprint. The ids and names are in `progress.js`. Chapter questions carry their id as the last item of the question. Skills and tasks get theirs from `amca()` in `index.html`.
+- Id `0` is body systems and medical terms, which the blueprint does not list as a category.
+- `my.html` shows a student their own strengths. `board.html` shows teachers each student and the class.
+- The score covers about the latest 30 answers done without hints. Strong is 80% or better, needs work is under 60%, and fewer than 5 answers gives no level.
+
 ### Adding a module
-Load `game/game.js`, `firebase/config.js` and `account.js` in that order. Put `<div data-acct></div>` where the sign-in box should go (call `ACCT.paint()` after drawing it). Use `ACCT.id()` as the player for `CDG` calls, and call `ACCT.round('Module: game', R)` when a round ends. `phlebotomy/drill.js` is an example.
+Load `game/game.js`, `firebase/config.js` and `account.js` in that order. Put `<div data-acct></div>` where the sign-in box should go (call `ACCT.paint()` after drawing it). Use `ACCT.id()` as the player for `CDG` calls, and call `ACCT.round('Module: game', R)` when a round ends. Give each item in R an AMCA category id in `a`, or list the module in `MODULE` in `progress.js` if all of it belongs to one category. `phlebotomy/drill.js` is an example.
 
 ## Live clinic (live/)
 The live clinic lets the whole class run one clinic together. The teacher opens it and gets a code, students sign in with their school Google account and join, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.

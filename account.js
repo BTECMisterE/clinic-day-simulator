@@ -4,7 +4,7 @@
 // Needs firebase/config.js and game/game.js. Put <div data-acct></div> where the sign-in box should show.
 (function () {
 'use strict';
-var USER = 'clinicday1_user', OUT = 'clinicday1_out', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_user', OUT = 'clinicday1_out', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // Emulator and test sign-in work on a developer's own computer only.
 var Q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
 var auth = null, db = null, user = null, pulled = false, pulling = false, cbs = [], note = '', timer = null;
@@ -95,27 +95,30 @@ addEventListener('online', sync);
 document.addEventListener('visibilitychange', function () { if (document.hidden && timer) { clearTimeout(timer); timer = null; sync(); } });
 
 // Saves one piece of work: a shift or one round of a module. Saving again with the same key updates it.
-// who: the student it belongs to. w: { at, what, mode: 'shift' or 'practice', done, secs, away, groups: [{ l: topic, ok, n, p: passed }], missed: [text] }
+// who: the student it belongs to. w: { at, what, mode: 'shift' or 'practice', done, secs, away, groups: [{ l: topic, ok, n, p: passed, a: { category: [right, asked] } }], missed: [text] }
 function record(who, key, w) {
   if (!who || who !== id()) return;
   var o = read(OUT) || {}; (o[who] = o[who] || {})[key] = {
     at: w.at || Date.now(), what: String(w.what).slice(0, 120), mode: w.mode === 'practice' ? 'practice' : 'shift', done: !!w.done, secs: Math.round(w.secs || 0), away: w.away || 0,
-    groups: (w.groups || []).slice(0, 80).map(function (g) { return { l: String(g.l).slice(0, 160), ok: g.ok, n: g.n, p: !!g.p }; }),
+    groups: (w.groups || []).slice(0, 80).map(function (g) { var o = { l: String(g.l).slice(0, 160), ok: g.ok, n: g.n, p: !!g.p }; if (g.a) o.a = g.a; return o; }),
     missed: (w.missed || []).slice(0, 100).map(function (m) { return String(m).slice(0, 300); })
   };
   write(OUT, o); soon();
 }
-// For modules: one finished round. R is the list of scored steps, { s: text, ok }.
+// Adds up scored steps by AMCA category. The ids are in progress.js. Each step's a field holds its id.
+function byCat(R) { var o = null; R.forEach(function (r) { if (r.a == null) return; o = o || {}; var x = o[r.a] = o[r.a] || [0, 0]; if (r.ok) x[0]++; x[1]++; }); return o; }
+// For modules: one finished round. R is the list of scored steps, { s: text, ok, a: AMCA category }.
+// Leave a out when the whole module belongs to one category, and list the module in progress.js instead.
 function round(what, R, secs) {
   var ok = R.filter(function (r) { return r.ok; }).length;
-  record(id(), 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { what: what, mode: 'shift', done: true, secs: secs, groups: [{ l: what, ok: ok, n: R.length, p: ok / R.length >= 0.8 }], missed: R.filter(function (r) { return !r.ok; }).map(function (r) { return r.s; }) });
+  record(id(), 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { what: what, mode: 'shift', done: true, secs: secs, groups: [{ l: what, ok: ok, n: R.length, p: ok / R.length >= 0.8, a: byCat(R) }], missed: R.filter(function (r) { return !r.ok; }).map(function (r) { return r.s; }) });
 }
 
 // ---- the sign-in box ----
 function paint() {
   [].forEach.call(document.querySelectorAll('[data-acct]'), function (el) {
     var t = el.dataset.acct === 'teacher';
-    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> <button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
+    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : '<a href="' + HOME + 'my.html">My strengths and progress</a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
       '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in to save your progress.</b> Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
       '<span class="acctmsg" role="status">' + esc(note) + '</span>';
   });
@@ -125,6 +128,15 @@ var css = document.createElement('style');
 css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
 document.head.appendChild(css);
 
-window.ACCT = { id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+// The signed-in student's own saved work, newest first, with anything still waiting to be sent.
+function work() {
+  var me = id(); if (!db || !user || !user.email) return Promise.reject(new Error('offline'));
+  return doc().collection('work').get().then(function (q) {
+    var m = {}; q.docs.forEach(function (d) { m[d.id] = d.data(); }); Object.assign(m, (read(OUT) || {})[me] || {});
+    return Object.keys(m).map(function (k) { return m[k]; }).sort(function (a, b) { return b.at - a.at; });
+  });
+}
+
+window.ACCT = { work: work, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
 paint();
 })();

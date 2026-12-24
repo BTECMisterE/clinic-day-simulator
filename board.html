@@ -31,18 +31,13 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 <script src="game/game.js"></script>
 <script src="firebase/config.js"></script>
 <script src="account.js"></script>
+<script src="progress.js"></script>
 <script>
 // Teacher page. Only accounts listed in Firestore teacherEmails can load it (see firebase/README.md).
 (function(){
 'use strict';
 var $=function(i){return document.getElementById(i)},ST=[],view='class',open=null,sort='name',ask=false,run=0;
-var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
-var day=function(t){return t?new Date(t).toLocaleDateString([],{month:'short',day:'numeric',year:'numeric'}):''};
-var mins=function(s){return Math.max(1,Math.round((s||0)/60))+' min'};
-// A topic is Ready once the student passes it on their own (80% or better, nothing critical missed).
-function topics(work){var m={};work.forEach(function(w){(w.groups||[]).forEach(function(g){var t=m[g.l]=m[g.l]||{own:0,prac:0,ready:false,best:0,at:0};t.at=Math.max(t.at,w.at);if(w.mode==='practice'){t.prac++;return}t.own++;t.best=Math.max(t.best,g.ok/g.n);if(g.p)t.ready=true})});return m}
-function word(t){return t.ready?'Ready':t.own?'Review':'Practice only'}
-function cell(t){return'<span class="'+(t.ready?'ready':t.own?'review':'small')+'">'+word(t)+'</span>'}
+var esc=PROG.esc,day=PROG.day,topics=PROG.topics,word=PROG.word;
 function msg(m){$('msg').textContent=m||'';$('msg').hidden=!m}
 
 function load(){
@@ -55,7 +50,7 @@ function load(){
    return db.collection('progress').get().then(function(q){return Promise.all(q.docs.map(function(s){return s.ref.collection('work').get().then(function(w){
      var v=s.data(),g={};try{g=JSON.parse(v.game)||{}}catch(e){}
      var work=w.docs.map(function(x){return x.data()}).sort(function(a,b){return b.at-a.at});
-     return{id:s.id,name:v.name,email:v.email,xp:+v.xp||0,badges:Object.keys(g.badges||{}).length,work:work,topics:topics(work),last:work.length?work[0].at:0}})}))
+     return{id:s.id,name:v.name,email:v.email,xp:+v.xp||0,badges:Object.keys(g.badges||{}).length,work:work,topics:topics(work),cats:PROG.cats(work),last:work.length?work[0].at:0}})}))
    }).then(function(r){if(my!==run)return;ST=r;msg('');draw()})})
  }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'The database refused. Publish the newest rules in Firebase (Firestore > Rules), then reload.':'Could not load: '+((e&&e.message)||e))});
 }
@@ -64,24 +59,25 @@ function sorted(){return ST.slice().sort(function(a,b){return sort==='xp'?b.xp-a
 function draw(){
  if(open){var s=ST.filter(function(x){return x.id===open})[0];if(s){one(s);return}open=null}
  var tab=function(k,t){return'<button type="button" data-view="'+k+'"'+(view===k?' aria-pressed="true"':' class="quiet" aria-pressed="false"')+'>'+t+'</button>'};
- var h='<div class="tools no-print">'+tab('class','Students')+tab('topics','Topics')+tab('board','Leaderboard')+(view==='class'?'<label>Sort by <select id="sort"><option value="name">name</option><option value="xp">XP</option><option value="last">last active</option></select></label>':'')+'<button type="button" class="quiet" id="csv">Download spreadsheet</button><button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>';
+ var h='<div class="tools no-print">'+tab('class','Students')+tab('cats','AMCA categories')+tab('topics','Topics')+tab('board','Leaderboard')+(view==='class'?'<label>Sort by <select id="sort"><option value="name">name</option><option value="xp">XP</option><option value="last">last active</option></select></label>':'')+'<button type="button" class="quiet" id="csv">Download spreadsheet</button><button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>';
  if(!ST.length)h+='<p>No students have saved work yet. They show up here after they sign in and finish a task.</p>';
- else if(view==='class')h+='<div class="scroll"><table><thead><tr><th>Student</th><th>Rank</th><th>XP</th><th>Badges</th><th>Topics ready</th><th>Finished</th><th>Last active</th></tr></thead><tbody>'+sorted().map(function(s){return'<tr><td><button type="button" class="name" data-open="'+esc(s.id)+'">'+esc(s.name)+'</button></td><td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td><td>'+s.badges+'</td><td>'+ready(s)+' of '+Object.keys(s.topics).length+' tried</td><td>'+s.work.filter(function(w){return w.done}).length+'</td><td>'+esc(day(s.last)||'Not yet')+'</td></tr>'}).join('')+'</tbody></table></div>';
+ else if(view==='class')h+='<div class="scroll"><table><thead><tr><th>Student</th><th>Rank</th><th>XP</th><th>Badges</th><th>Strongest</th><th>Work on first</th><th>Topics ready</th><th>Finished</th><th>Last active</th></tr></thead><tbody>'+sorted().map(function(s){return'<tr><td><button type="button" class="name" data-open="'+esc(s.id)+'">'+esc(s.name)+'</button></td><td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td><td>'+s.badges+'</td><td>'+esc(PROG.names(s.cats,'strong')[0]||'')+'</td><td>'+esc((PROG.next(s.cats)[0]||{c:{n:''}}).c.n)+'</td><td>'+ready(s)+' of '+Object.keys(s.topics).length+' tried</td><td>'+s.work.filter(function(w){return w.done}).length+'</td><td>'+esc(day(s.last)||'Not yet')+'</td></tr>'}).join('')+'</tbody></table></div>';
+ else if(view==='cats')h+=catView();
  else if(view==='board'){var rows=ST.filter(function(s){return s.xp>0}).sort(function(a,b){return b.xp-a.xp||a.name.localeCompare(b.name)});h+='<div class="scroll"><table><thead><tr><th>Place</th><th>Student</th><th>Rank</th><th>XP</th></tr></thead><tbody>'+rows.map(function(s){return'<tr><td>'+(1+rows.filter(function(x){return x.xp>s.xp}).length)+'</td><td>'+esc(s.name)+'</td><td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td></tr>'}).join('')+'</tbody></table></div>'}
  else h+='<p class="small">Ready means passed at least once with no hints: 80% or better with no critical step missed.</p><div class="scroll"><table><thead><tr><th>Topic</th><th>Ready</th><th>Needs review</th></tr></thead><tbody>'+allTopics().map(function(k){var on=ST.filter(function(s){return s.topics[k]&&s.topics[k].own}),no=on.filter(function(s){return!s.topics[k].ready});return'<tr><td>'+esc(k)+'</td><td>'+(on.length-no.length)+' of '+on.length+'</td><td>'+esc(no.map(function(s){return s.name}).join(', '))+'</td></tr>'}).join('')+'</tbody></table></div>';
  $('out').innerHTML=h;if($('sort'))$('sort').value=sort;
 }
+// Class picture for each exam category. The class score is the average of the students who have a level.
+function catView(){return'<p class="small">The weakest categories are listed first. For one student, open Students and pick a name.</p><div class="scroll"><table><thead><tr><th>AMCA category</th><th>On the exam</th><th>Class score</th><th>Strong</th><th>Getting there</th><th>Needs work</th><th>Not enough yet</th></tr></thead><tbody>'+PROG.CATS.map(function(c,i){var l=ST.map(function(s){return{s:s,r:s.cats[i]}}),on=l.filter(function(x){return x.r.level!=='none'}),of=function(k){return on.filter(function(x){return x.r.level===k})},who=function(k){return of(k).map(function(x){return x.s.name}).sort().join(', ')},avg=on.length?Math.round(on.reduce(function(a,x){return a+x.r.v},0)/on.length):null;return{v:avg==null?999:avg,h:'<tr><td>'+esc(c.n)+'</td><td>'+(c.q?c.q+' of 160':'<span class="small">Not its own category</span>')+'</td><td>'+(avg==null?'<span class="small">None yet</span>':PROG.meter(avg,on.reduce(function(a,x){return a+x.r.n},0)))+'</td><td>'+of('strong').length+'</td><td>'+esc(who('mid'))+'</td><td>'+esc(who('weak'))+'</td><td>'+(l.length-on.length)+'</td></tr>'}}).sort(function(a,b){return a.v-b.v}).map(function(x){return x.h}).join('')+'</tbody></table></div>'}
 function allTopics(){var m={};ST.forEach(function(s){for(var k in s.topics)m[k]=1});return Object.keys(m).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true})})}
 function one(s){
- var ks=Object.keys(s.topics).sort(function(a,b){return s.topics[a].ready-s.topics[b].ready||a.localeCompare(b,undefined,{numeric:true})});
  $('out').innerHTML='<div class="tools no-print"><button type="button" class="quiet" id="back">All students</button><button type="button" class="quiet" id="pr">Print</button>'+(ask?'<span>Delete all saved work for '+esc(s.name)+'? This cannot be undone.</span><button type="button" id="delY">Yes, delete</button><button type="button" class="quiet" id="delN">Cancel</button>':'<button type="button" class="quiet" id="del">Delete this student</button>')+'</div><h2>'+esc(s.name)+'</h2><p>'+esc(s.email)+' &middot; '+esc(CDG.rankOf(s.xp).name)+' &middot; '+s.xp+' XP &middot; '+s.badges+' badges</p>'+
- '<h3>Topics</h3><div class="scroll"><table><thead><tr><th>Topic</th><th>Status</th><th>Best</th><th>Tries on their own</th><th>Last</th></tr></thead><tbody>'+ks.map(function(k){var t=s.topics[k];return'<tr><td>'+esc(k)+'</td><td>'+cell(t)+'</td><td>'+(t.own?Math.round(t.best*100)+'%':'')+'</td><td>'+t.own+'</td><td>'+esc(day(t.at))+'</td></tr>'}).join('')+'</tbody></table></div>'+
- '<h3>Work</h3><div class="scroll"><table><thead><tr><th>Date</th><th>Activity</th><th>Score</th><th>Time</th><th>Left page</th><th>Missed steps</th></tr></thead><tbody>'+s.work.map(function(w){var ok=0,n=0;(w.groups||[]).forEach(function(g){ok+=g.ok;n+=g.n});return'<tr><td>'+esc(day(w.at))+'</td><td>'+esc(w.what)+(w.mode==='practice'?' <span class="small">(practice, with hints)</span>':'')+(w.done?'':' <span class="small">(not finished)</span>')+'</td><td>'+ok+' of '+n+'</td><td>'+(w.secs?mins(w.secs):'')+'</td><td>'+(w.away||0)+'</td><td>'+((w.missed||[]).length?'<details><summary>'+w.missed.length+'</summary><ul>'+w.missed.map(function(m){return'<li>'+esc(m)+'</li>'}).join('')+'</ul></details>':'None')+'</td></tr>'}).join('')+'</tbody></table></div>';
+ '<h3>Strengths by AMCA category</h3>'+PROG.catTable(s.cats)+'<h3>Topics</h3>'+PROG.topicTable(s.topics)+'<h3>Work</h3>'+PROG.workTable(s.work);
 }
 function del(s){var d=ACCT.db().collection('progress').doc(s.id);msg('Deleting...');
  d.collection('work').get().then(function(q){return Promise.all(q.docs.map(function(x){return x.ref.delete()}))}).then(function(){return d.delete()}).then(function(){ST=ST.filter(function(x){return x!==s});open=null;ask=false;draw();msg('Deleted '+s.name+'.')},function(e){msg('Could not delete everything: '+((e&&e.message)||e)+'. Refresh and try again.')})}
 function csv(){var ks=allTopics(),q=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
- var rows=[['Student','Email','Rank','XP','Badges','Finished','Last active'].concat(ks)].concat(sorted().map(function(s){return[s.name,s.email,CDG.rankOf(s.xp).name,s.xp,s.badges,s.work.filter(function(w){return w.done}).length,day(s.last)].concat(ks.map(function(k){return s.topics[k]?word(s.topics[k]):''}))}));
+ var rows=[['Student','Email','Rank','XP','Badges','Finished','Last active'].concat(PROG.CATS.map(function(c){return'AMCA: '+c.n+' (%)'}),ks)].concat(sorted().map(function(s){return[s.name,s.email,CDG.rankOf(s.xp).name,s.xp,s.badges,s.work.filter(function(w){return w.done}).length,day(s.last)].concat(s.cats.map(function(r){return r.level==='none'?'':r.v}),ks.map(function(k){return s.topics[k]?word(s.topics[k]):''}))}));
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n')],{type:'text/csv'}));a.download='student-progress.csv';a.click()}
 $('out').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var s=ST.filter(function(x){return x.id===open})[0];
  if(b.dataset.view){view=b.dataset.view;draw()}else if(b.dataset.open){open=b.dataset.open;ask=false;draw();scrollTo(0,0)}else if(b.id==='back'){open=null;draw()}else if(b.id==='pr')print();else if(b.id==='re')load();else if(b.id==='csv')csv();else if(b.id==='del'){ask=true;draw()}else if(b.id==='delN'){ask=false;draw()}else if(b.id==='delY')del(s)});
