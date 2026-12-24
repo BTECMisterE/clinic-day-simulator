@@ -14,6 +14,33 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // ---------- Student progress (account.js, board.html) ----------
+    // progress/{uid} is one student's XP and badges. work/{id} is one finished shift or module round.
+    // Students read and write only their own. Listed teachers read everyone's and can delete it.
+    match /progress/{uid} {
+      function mine() { return signedIn() && me() == uid && (isStudent() || isTeacher()); }
+      allow read: if mine() || isTeacher();
+      allow create, update: if mine()
+        && request.resource.data.keys().hasOnly(['name', 'email', 'xp', 'game', 'updatedAt'])
+        && request.resource.data.email == myEmail().lower()
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+        && request.resource.data.xp is number
+        && request.resource.data.game is string && request.resource.data.game.size() < 40000
+        && request.resource.data.updatedAt is number;
+      allow delete: if isTeacher();
+      match /work/{id} {
+        allow read: if mine() || isTeacher();
+        allow create, update: if mine()
+          && request.resource.data.keys().hasOnly(['at', 'what', 'mode', 'done', 'secs', 'away', 'groups', 'missed'])
+          && request.resource.data.at is number
+          && request.resource.data.what is string && request.resource.data.what.size() <= 120
+          && request.resource.data.mode in ['shift', 'practice']
+          && request.resource.data.groups is list && request.resource.data.groups.size() <= 80
+          && request.resource.data.missed is list && request.resource.data.missed.size() <= 100;
+        allow delete: if isTeacher();
+      }
+    }
+
     // ---------- Live clinic ----------
     // Nothing under config is readable or writable from the app.
     match /config/{doc} {

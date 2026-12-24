@@ -1,5 +1,5 @@
 // Insurance and billing desk: four activities and a guide. Facts live in data.js.
-// Saved on this device only: best scores and which cases were played. XP goes through game/game.js when a student number is set.
+// Saved on this device only: best scores and which cases were played. XP goes through game/game.js when the student is signed in.
 (function () {
 'use strict';
 var D = window.DESK, app = document.getElementById('app'), KEY = 'clinicday1_desk', G = null;
@@ -21,8 +21,8 @@ function usd(n) { return '$' + (n % 1 ? n.toFixed(2) : n); }
 var mem = null;
 function load() { if (mem) return mem; var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!d || typeof d !== 'object') d = {}; if (!d.p || typeof d.p !== 'object') d.p = {}; return d; }
 function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); mem = null; } catch (e) { mem = d; } }
-function num() { var n = 0; try { n = +sessionStorage.getItem('labNum') || 0; } catch (e) {} return n >= 1 && n <= 31 ? n : 0; }
-function mine(d) { var k = num() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; ['best', 'seen'].forEach(function (x) { if (!p[x] || typeof p[x] !== 'object') p[x] = {}; }); return p; }
+function who() { return ACCT.id(); }
+function mine(d) { var k = who() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; ['best', 'seen'].forEach(function (x) { if (!p[x] || typeof p[x] !== 'object') p[x] = {}; }); return p; }
 // Cases this student has played least come first.
 function fresh(list, n) { var s = mine(load()).seen; return mix(list).sort(function (a, b) { return (s[a.id] || 0) - (s[b.id] || 0); }).slice(0, n); }
 function saw(id) { var d = load(), s = mine(d).seen; s[id] = (+s[id] || 0) + 1; store(d); }
@@ -39,15 +39,14 @@ function mark(act, right, chosen) { $$('[data-a=' + act + ']').forEach(function 
 
 // ---- start screen ----
 function home() {
-  G = null; var p = mine(load()), n = num();
+  G = null; var p = mine(load()), n = who();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Insurance and billing desk</h1><p>Practice the money side of a visit, from the order to the last statement.</p></div>' +
-    '<div class="setup"><label>Your number <input type="number" id="pn" min="1" max="31" inputmode="numeric" value="' + (n || '') + '" placeholder="1 to 31"></label>' +
-    '<span class="small" id="pmsg">' + (n ? 'Working as number ' + n + '. Your first finished round of each activity each day earns XP.' : 'Add your number to earn XP, or practice without it.') + '</span></div>' +
+    '<div data-acct></div>' + (n ? '<p class="small">Your first finished round of each activity each day earns XP.</p>' : '') +
     '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k];
       return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'; }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the insurance guide</button></div>' +
     '<p class="small">Every patient, plan, price and approval number is made up. Plan rules here are for training. At work, follow the plan’s own rules and the current code books.</p>';
-  if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 });
+  ACCT.paint(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 });
 }
 function art(k) {
   var o = '<svg viewBox="0 0 204 120" aria-hidden="true">', ink = ' stroke="#17171a" stroke-width="3"';
@@ -59,8 +58,9 @@ function art(k) {
 
 // ---- results, shared by every activity ----
 function finish(k) {
-  var R = G.R, d = load(), p = mine(d), right = R.filter(function (r) { return r.ok; }).length, b = p.best[k], best = !b || right / R.length > b[0] / b[1], n = num();
+  var R = G.R, d = load(), p = mine(d), right = R.filter(function (r) { return r.ok; }).length, b = p.best[k], best = !b || right / R.length > b[0] / b[1], n = who();
   if (best) p.best[k] = [right, R.length]; store(d);
+  if (n) ACCT.round('Insurance: ' + GAMES[k].n, R);
   if (n && window.CDG) {
     var t = new Date(), day = t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate();
     // A fixed id per activity and day means replays do not add XP. Practice mode is half XP.
@@ -274,8 +274,8 @@ app.addEventListener('input', function (e) { if (e.target.id === 'find') list();
 app.addEventListener('keydown', function (e) { if (e.key !== 'Enter' || !G || G.done) return; if (e.target.dataset.m) { e.preventDefault(); checkPay(); } else if (e.target.dataset.fld) { e.preventDefault(); sendForm(); } });
 app.addEventListener('change', function (e) {
   var t = e.target; if (t.dataset.k && G) { G.svc[t.dataset.i][t.dataset.k] = t.value; return; }
-  if (t.id === 'pn') { var n = +t.value; try { if (n >= 1 && n <= 31 && n % 1 === 0) sessionStorage.setItem('labNum', n); else sessionStorage.removeItem('labNum'); } catch (x) {} home(); if (t.value && !num()) $('#pmsg').textContent = 'Use a number from 1 to 31.'; }
 });
 window.DESK_T = { bill: bill, game: function () { return G; } };
+ACCT.onChange(function () { if (!G && $('.games')) home(); });
 home();
 })();

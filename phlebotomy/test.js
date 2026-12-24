@@ -6,9 +6,9 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}) => { const c = await b.newContext({ viewport: { width: 1180, height: 820 }, ...o }); await c.route(/fonts\.g/, r => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'phlebotomy/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 820 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'phlebotomy/'); return p; };
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png') }); }, txt = p => p.locator('#app').innerText(), tap = (p, a, v) => p.click(`[data-a="${a}"]` + (v ? `[data-v="${v}"]` : ''));
-  const xp = p => p.evaluate(() => { const d = CDG._load().p[7]; return d ? d.xp : 0; });
+  const xp = p => p.evaluate(() => { const d = CDG._load().p.s7; return d ? d.xp : 0; });
   const solveMatch = async p => { for (let i = 0; i < 20 && await p.locator('.ask').count(); i++) {
     const a = await p.evaluate(() => { const q = document.querySelector('.ask').textContent, T = PHLEB.TUBES; for (const k in T) { if (q.includes('inversions') && q.toLowerCase().includes('the ' + T[k].name.toLowerCase())) return T[k].invText; if (T[k].tests.includes(q) || q === 'Additive: ' + T[k].add) return k; } });
     await tap(p, 'm', a); await tap(p, 'mn'); } };
@@ -30,11 +30,11 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
     else { await tap(p, 'out', 'rel'); await tap(p, 'out', 'tube'); }
     for (const x of ['gauze', 'sharp', 'label', 'band']) { await shot(p, 'draw-out'); await tap(p, 'out', x); } };
 
-  const signIn = async () => { const p = await open(); await p.fill('#pn', '7'); await p.press('#pn', 'Tab'); return p; };
+  const signIn = () => open({}, true);
   // Each part has its own browser profile, so they all run at once.
   await Promise.all([(async () => {
-  let p = await open(); await shot(p, 'home'); await p.fill('#pn', '7'); await p.press('#pn', 'Tab'); check('number is accepted', /Playing as number 7/.test(await txt(p)));
-  await tap(p, 'play', 'match'); await shot(p, 'match'); await solveMatch(p); check('tube match: all right', /12 of 12/.test(await txt(p)), await txt(p)); const x1 = await xp(p); check('tube match gives XP', x1 > 0);
+  let p = await open(); check('signed out: offers Google sign-in', await p.isVisible('[data-acct-do=in]')); p = await signIn(); await shot(p, 'home'); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
+  await tap(p, 'play', 'match'); await shot(p, 'match'); await solveMatch(p); check('tube match: all right', /12 of 12/.test(await txt(p)), await txt(p)); const x1 = await xp(p); check('tube match gives XP', x1 > 0); check('the round waits to be sent', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s7)[0].groups[0].ok === 12));
   await tap(p, 'play', 'match'); await solveMatch(p); check('same game again today gives no more XP', await xp(p) === x1);
   await tap(p, 'play', 'match'); await p.waitForFunction(() => /Out of time/.test(document.body.textContent), null, { timeout: 14000 }); check('clock runs out', true);
   })(), (async () => {
@@ -44,7 +44,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   await tap(p, 'home'); await tap(p, 'play', 'what'); await shot(p, 'what'); while (await p.locator('.ask').count()) { const a = await p.evaluate(() => PHLEB.TROUBLE.find(t => t[0] === document.querySelector('.ask').textContent)[2][0]); await p.locator('.opts button').filter({ hasText: a }).first().click(); await tap(p, 'wn'); } check('what now: all right', /8 of 8/.test(await txt(p)));
   })(), (async () => {
   const p = await signIn();
-  await tap(p, 'play', 'draw'); await solveDraw(p); await shot(p, 'draw-end'); check('clean draw: every step right', /14 of 14/.test(await txt(p)), await txt(p)); check('clean draw earns the badge', await p.evaluate(() => !!CDG._load().p[7].badges.draw));
+  await tap(p, 'play', 'draw'); await solveDraw(p); await shot(p, 'draw-end'); check('clean draw: every step right', /14 of 14/.test(await txt(p)), await txt(p)); check('clean draw earns the badge', await p.evaluate(() => !!CDG._load().p.s7.badges.draw));
   })(), (async () => {
   const p = await signIn();
   await tap(p, 'play', 'draw'); await solveDraw(p, { bad: true }); check('messy draw loses the right steps', /5 of 14/.test(await txt(p)), await txt(p)); await shot(p, 'draw-messy');

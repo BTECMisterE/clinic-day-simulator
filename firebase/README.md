@@ -1,30 +1,27 @@
-# Optional Firebase saving
+# Firebase: student progress and the live clinic
 
-The simulator works fully offline by default. Saving to Firebase is off until you set a config.
+Students can practice without signing in, but nothing is saved for the teacher then. Setup steps are under "One-time setup" below and are the same for both parts.
 
-## What is stored
-- Anonymous sign-in only. Firebase gives each browser an anonymous user ID.
-- The sim's state as one document per anonymous user: `students/{uid}/records/sim`.
-- Do not store names, emails, dates of birth, or real IDs. Use fictional personas only.
+## Student progress (account.js, board.html)
+Students sign in with their school Google account on the start page. After each finished task, shift or module round, `account.js` saves it to their account, so progress follows them to any computer. An unfinished shift itself stays on the computer it was started on.
 
-## Setup (done by the project owner)
-1. Create a Firebase project. Turn on Firestore and Anonymous sign-in.
-2. Copy the public web config into `firebase/config.js`. These values are not secret, but never commit admin keys or service-account files.
-3. Deploy `firebase/firestore.rules`.
-4. Set a `teacher` custom claim on your teacher account with a script you run outside this repo. Do not commit that script.
+### What is stored
+- `progress/{uid}`: the student's name and school email from Google, XP, badges and streak.
+- `progress/{uid}/work/{id}`: one shift or module round: what it was, date, time worked, times they left the page, score by topic, and the steps they missed. No chart notes or typed answers.
 
-## Rules
-- Each anonymous user reads and writes only their own records.
-- Class summaries are readable only by the teacher claim. Clients cannot write them.
+### Who can see it
+- A student reads and writes only their own record. Only accounts from a `schoolDomains` domain (or listed teachers) can save.
+- Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there.
+- XP and scores are worked out in the student's browser, so a determined student could fake them. Treat them as practice records, not test grades.
 
-## Delete my data
-`SimSync.deleteMyData()` removes the saved record and the anonymous account.
+### Adding a module
+Load `game/game.js`, `firebase/config.js` and `account.js` in that order. Put `<div data-acct></div>` where the sign-in box should go (call `ACCT.paint()` after drawing it). Use `ACCT.id()` as the player for `CDG` calls, and call `ACCT.round('Module: game', R)` when a round ends. `phlebotomy/drill.js` is an example.
 
 ## Live clinic (live/)
-The live clinic lets the whole class run one clinic together. The teacher opens it and gets a code, students join with the code and their student number, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
+The live clinic lets the whole class run one clinic together. The teacher opens it and gets a code, students sign in with their school Google account and join, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
 
 ### One-time setup (project owner, about 10 minutes)
-1. Firebase console > Authentication > Sign-in method: turn on **Google** (students and teachers) and **Anonymous** (used by the main simulator).
+1. Firebase console > Authentication > Sign-in method: turn on **Google** (students and teachers) and **Anonymous** (used by the live clinic page before sign-in).
 2. Authentication > Settings > Authorized domains: add `btecmistere.github.io`.
 3. Firestore Database > Rules: paste all of `firebase/firestore.rules` and press **Publish**.
 4. Set the school email domain: Firestore Database > Data > Start collection `schoolDomains`, document ID = the domain (for Bristol Tech: `cttech.org`), one field `at` (number) = 1. Add another document for each extra domain. Only Google accounts from these domains can join a clinic as students.

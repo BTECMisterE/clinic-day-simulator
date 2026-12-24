@@ -1,0 +1,130 @@
+// Google sign-in and saved progress, shared by the start page and every practice module.
+// Signed in: XP, badges and finished work go to Firestore under the student's Google account.
+// Not signed in: everything still works, but nothing is saved for the teacher.
+// Needs firebase/config.js and game/game.js. Put <div data-acct></div> where the sign-in box should show.
+(function () {
+'use strict';
+var USER = 'clinicday1_user', OUT = 'clinicday1_out', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+// Emulator and test sign-in work on a developer's own computer only.
+var Q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
+var auth = null, db = null, user = null, pulled = false, pulling = false, cbs = [], note = '', timer = null;
+
+function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+// The last signed-in student, so pages know who it is before Firebase answers or when it is offline.
+var c = read(USER); if (c && typeof c.uid === 'string' && c.uid) user = { uid: c.uid, name: String(c.name || 'Student') };
+
+function id() { return user ? user.uid : ''; }
+function changed() { paint(); cbs.forEach(function (f) { f(); }); }
+function say(m) { if (note !== m) { note = m; paint(); } }
+
+// ---- connect ----
+function load(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = SDK + src; s.onload = ok; s.onerror = function () { bad(new Error('blocked')); }; document.head.appendChild(s); }); }
+function connect() {
+  if (!window.FIREBASE_CONFIG) return Promise.reject(new Error('no config'));
+  return load('firebase-app-compat.js').then(function () { return Promise.all([load('firebase-auth-compat.js'), load('firebase-firestore-compat.js')]); }).then(function () {
+    firebase.initializeApp(window.FIREBASE_CONFIG); auth = firebase.auth(); db = firebase.firestore();
+    if (Q.get('emu')) { db.useEmulator(Q.get('emu'), 8085); auth.useEmulator('http://' + Q.get('emu') + ':9099'); }
+    else db.settings({ experimentalAutoDetectLongPolling: true });
+    return new Promise(function (ok) { auth.onAuthStateChanged(function (u) { onUser(u); ok(true); }); });
+  });
+}
+// The live clinic signs visitors in anonymously. That does not count as signed in here.
+function onUser(u) {
+  var was = id(), g = u && !u.isAnonymous && u.email ? u : null;
+  user = g ? { uid: g.uid, name: ((g.displayName || g.email.split('@')[0]) + '').trim().slice(0, 80), email: g.email.toLowerCase() } : null;
+  write(USER, user && { uid: user.uid, name: user.name });
+  if (was !== id()) pulled = false;
+  note = ''; changed(); sync();
+}
+var ready = connect().catch(function () { say('Could not reach Google. Check the internet, then reload the page.'); return false; });
+
+function signIn() {
+  if (!auth) { say('Still connecting. Try again in a moment.'); return; }
+  say('Opening Google sign-in...');
+  var p;
+  if (Q.get('emu') && Q.get('temail')) p = auth.signInWithCredential(firebase.auth.GoogleAuthProvider.credential(JSON.stringify({ sub: 'g-' + Q.get('temail'), email: Q.get('temail'), email_verified: true, name: Q.get('tname') || '' })));
+  else { var prov = new firebase.auth.GoogleAuthProvider(); prov.setCustomParameters({ prompt: 'select_account' }); p = auth.signInWithPopup(prov); }
+  p.catch(function (e) {
+    var k = e && e.code;
+    say(k === 'auth/popup-blocked' ? 'The sign-in window was blocked. Allow pop-ups for this site and try again.' :
+      (k === 'auth/popup-closed-by-user' || k === 'auth/cancelled-popup-request') ? '' : 'Could not sign in: ' + (k || (e && e.message) || e));
+  });
+}
+function signOut() {
+  if (!auth) { say('Could not sign out while offline. Try again when the internet is back.'); return; }
+  // Send anything still waiting first, but never hold up signing out for long.
+  Promise.race([sync(), new Promise(function (r) { setTimeout(r, 3000); })]).then(function () { return auth.signOut(); });
+}
+
+// ---- saving ----
+function doc() { return db.collection('progress').doc(user.uid); }
+function failed(e) {
+  say(e && e.code === 'permission-denied' ? 'Your progress is not saving online. Use your school Google account. If this is it, tell your teacher.' : 'Your progress is not saved online yet. It will send when the internet is back.');
+}
+// Bring in progress from other computers once, then send ours. Work that has not gone out stays in OUT.
+function sync() {
+  if (!db || !user || !user.email || !window.CDG) return Promise.resolve();
+  var me = user.uid;
+  if (!pulled) {
+    if (pulling) return Promise.resolve();
+    pulling = true;
+    return doc().get().then(function (d) {
+      pulling = false; if (id() !== me) return sync();
+      var far = null; try { far = d.exists ? JSON.parse(d.data().game) : null; } catch (e) {}
+      if (far) CDG.merge(me, far);
+      pulled = true; changed(); return sync();
+    }, function (e) { pulling = false; if (id() !== me) return sync(); failed(e); });
+  }
+  var g = CDG.get(me), mine = (read(OUT) || {})[me] || {};
+  // Nothing done yet: do not add an empty record (this also keeps teachers off the student list).
+  if (!g.xp && !Object.keys(mine).length) { say(''); return Promise.resolve(); }
+  var jobs = [doc().set({ name: user.name, email: user.email, xp: Math.round(g.xp), game: JSON.stringify(g), updatedAt: Date.now() })];
+  Object.keys(mine).forEach(function (k) {
+    var sent = JSON.stringify(mine[k]);
+    jobs.push(doc().collection('work').doc(k).set(mine[k]).then(function () {
+      var o = read(OUT) || {}; if (o[me] && JSON.stringify(o[me][k]) === sent) { delete o[me][k]; write(OUT, o); }
+    }));
+  });
+  return Promise.all(jobs).then(function () { if (id() === me) say(''); }, function (e) { if (id() === me) failed(e); });
+}
+function soon() { clearTimeout(timer); timer = setTimeout(sync, 800); }
+addEventListener('online', sync);
+document.addEventListener('visibilitychange', function () { if (document.hidden && timer) { clearTimeout(timer); timer = null; sync(); } });
+
+// Saves one piece of work: a shift or one round of a module. Saving again with the same key updates it.
+// who: the student it belongs to. w: { at, what, mode: 'shift' or 'practice', done, secs, away, groups: [{ l: topic, ok, n, p: passed }], missed: [text] }
+function record(who, key, w) {
+  if (!who || who !== id()) return;
+  var o = read(OUT) || {}; (o[who] = o[who] || {})[key] = {
+    at: w.at || Date.now(), what: String(w.what).slice(0, 120), mode: w.mode === 'practice' ? 'practice' : 'shift', done: !!w.done, secs: Math.round(w.secs || 0), away: w.away || 0,
+    groups: (w.groups || []).slice(0, 80).map(function (g) { return { l: String(g.l).slice(0, 160), ok: g.ok, n: g.n, p: !!g.p }; }),
+    missed: (w.missed || []).slice(0, 100).map(function (m) { return String(m).slice(0, 300); })
+  };
+  write(OUT, o); soon();
+}
+// For modules: one finished round. R is the list of scored steps, { s: text, ok }.
+function round(what, R, secs) {
+  var ok = R.filter(function (r) { return r.ok; }).length;
+  record(id(), 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), { what: what, mode: 'shift', done: true, secs: secs, groups: [{ l: what, ok: ok, n: R.length, p: ok / R.length >= 0.8 }], missed: R.filter(function (r) { return !r.ok; }).map(function (r) { return r.s; }) });
+}
+
+// ---- the sign-in box ----
+function paint() {
+  [].forEach.call(document.querySelectorAll('[data-acct]'), function (el) {
+    var t = el.dataset.acct === 'teacher';
+    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> <button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
+      '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in to save your progress.</b> Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
+      '<span class="acctmsg" role="status">' + esc(note) + '</span>';
+  });
+}
+document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-acct-do]'); if (b) { if (b.dataset.acctDo === 'in') signIn(); else signOut(); } });
+var css = document.createElement('style');
+css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
+document.head.appendChild(css);
+
+window.ACCT = { id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+paint();
+})();

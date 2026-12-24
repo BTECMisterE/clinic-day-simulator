@@ -193,3 +193,34 @@ test('the senior playing a patient can only mark what they heard', async () => {
   await assertFails(updateDoc(doc(db('sr'), V), { stage: 'arrived' }));
   await assertFails(updateDoc(doc(db('sr2'), V), { heard: { scheduled: ['id', 'chg'] } }));
 });
+
+const P = (uid, extra = {}) => ({ name: 'Ana', email: uid + '@students.school.org', xp: 10, game: '{}', updatedAt: 1, ...extra });
+const W = (extra = {}) => ({ at: 1, what: 'Vital signs', mode: 'shift', done: true, secs: 60, away: 0, groups: [{ l: 'Pulse', ok: 5, n: 5, p: true }], missed: [], ...extra });
+test('progress: students save and read only their own', async () => {
+  await assertSucceeds(getDoc(doc(db('a'), 'progress/a')));
+  await assertSucceeds(setDoc(doc(db('a'), 'progress/a'), P('a')));
+  await assertSucceeds(setDoc(doc(db('a'), 'progress/a/work/w1'), W()));
+  await assertSucceeds(setDoc(doc(db('a'), 'progress/a/work/w1'), W({ secs: 90 })));
+  await assertFails(getDoc(doc(db('b'), 'progress/a')));
+  await assertFails(getDocs(collection(db('b'), 'progress')));
+  await assertFails(getDocs(collection(db('b'), 'progress/a/work')));
+  await assertFails(setDoc(doc(db('b'), 'progress/a'), P('a')));
+  await assertFails(setDoc(doc(db('b'), 'progress/a/work/w2'), W()));
+  await assertFails(deleteDoc(doc(db('a'), 'progress/a/work/w1')));
+});
+test('progress: only school accounts, with their own email and known fields', async () => {
+  await assertFails(setDoc(doc(anon('x'), 'progress/x'), P('x')));
+  await assertFails(setDoc(doc(tdb('g', 'kid@gmail.com'), 'progress/g'), P('g', { email: 'kid@gmail.com' })));
+  await assertFails(setDoc(doc(tdb('u', 'u@school.org', false), 'progress/u'), P('u', { email: 'u@school.org' })));
+  await assertFails(setDoc(doc(db('a'), 'progress/a'), P('a', { email: 'other@students.school.org' })));
+  await assertFails(setDoc(doc(db('a'), 'progress/a'), P('a', { dob: '1/1/2009' })));
+  await assertFails(setDoc(doc(db('a'), 'progress/a/work/w1'), W({ mode: 'graded' })));
+});
+test('progress: teachers read and delete everyone, but do not edit', async () => {
+  await setDoc(doc(db('a'), 'progress/a'), P('a')); await setDoc(doc(db('a'), 'progress/a/work/w1'), W());
+  await assertSucceeds(getDocs(collection(tdb('teach'), 'progress')));
+  await assertSucceeds(getDocs(collection(tdb('teach'), 'progress/a/work')));
+  await assertFails(setDoc(doc(tdb('teach'), 'progress/a'), P('a', { xp: 999 })));
+  await assertSucceeds(deleteDoc(doc(tdb('teach'), 'progress/a/work/w1')));
+  await assertSucceeds(deleteDoc(doc(tdb('teach'), 'progress/a')));
+});

@@ -1,5 +1,5 @@
 // EKG lab: six short activities and a guide. Facts live in data.js.
-// Saved on this device only: best scores. XP goes through game/game.js when a student number is set.
+// Saved on this device only: best scores. XP goes through game/game.js when the student is signed in.
 (function () {
 'use strict';
 var D = window.EKG, app = document.getElementById('app'), KEY = 'clinicday1_ekg', G = null;
@@ -21,8 +21,8 @@ var mem = null;
 function load() { if (mem) return mem; var d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch (e) {} if (!d || typeof d !== 'object') d = {}; if (!d.p || typeof d.p !== 'object') d.p = {}; return d; }
 function store(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); mem = null; } catch (e) { mem = d; } }
 // The number is shared with the phlebotomy lab, so students type it once.
-function num() { var n = 0; try { n = +sessionStorage.getItem('labNum') || 0; } catch (e) {} return n >= 1 && n <= 31 ? n : 0; }
-function mine(d) { var k = num() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; if (!p.best || typeof p.best !== 'object') p.best = {}; return p; }
+function who() { return ACCT.id(); }
+function mine(d) { var k = who() || 'guest', p = d.p[k]; if (!p || typeof p !== 'object') p = d.p[k] = {}; if (!p.best || typeof p.best !== 'object') p.best = {}; return p; }
 
 // ---- heart signals: each makes a function of time (seconds) that returns millivolts ----
 function bump(t, d) { return t > 0 && t < d ? Math.sin(Math.PI * t / d) : 0; }
@@ -124,7 +124,7 @@ function focusHead() { var h = $('[data-f]'); if (h) h.focus({ preventScroll: tr
 function opts(act, list) { return '<div class="opts">' + list.map(function (o) { return '<button type="button" data-a="' + act + '" data-v="' + esc(o[0]) + '">' + esc(o[1]) + '</button>'; }).join('') + '</div>'; }
 // Colors the answer buttons. Shows the right one in green and a wrong pick with a dashed line.
 function reveal(box, right, v) { box.querySelectorAll('button').forEach(function (b) { b.disabled = true; if (b.dataset.v === right) b.classList.add('good'); else if (b.dataset.v === v) b.classList.add('bad'); }); }
-function hud() { var n = num(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 }); }
+function hud() { var n = who(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 }); }
 function art(k) {
   if (k === 'place') return '<svg viewBox="176 210 326 215" aria-hidden="true">' + board({ list: [], on: { V1: 'V1', V2: 'V2', V3: 'V3', V4: 'V4', V5: 'V5', V6: 'V6' } }).replace(/^<svg[^>]*>|<\/svg>$/g, '') + '</svg>';
   var w = { waves: [even(1, 1), 1], trace: [traceSig('wander').f, 2.6], rhythm: [SIG.vt().f, 2.6], full: [even(3, 2.6), 2.6] }[k];
@@ -132,17 +132,18 @@ function art(k) {
   return '<svg viewBox="0 0 204 120" aria-hidden="true"><circle cx="102" cy="60" r="50" fill="#f2c94c" stroke="#17171a" stroke-width="3"/><path d="M102 30v36" stroke="#17171a" stroke-width="10" stroke-linecap="round"/><circle cx="102" cy="86" r="6" fill="#17171a"/></svg>';
 }
 function home() {
-  G = null; var p = mine(load()), n = num();
+  G = null; var p = mine(load()), n = who();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>EKG lab</h1><p>Practice placing electrodes, getting a clean tracing and knowing when to get the provider.</p></div>' +
-    '<div class="setup"><label>Your number <input type="number" id="pn" min="1" max="31" inputmode="numeric" value="' + (n || '') + '" placeholder="1 to 31"></label><span class="small" id="pmsg">' + (n ? 'Playing as number ' + n + '. Your first finished round of each activity each day earns XP.' : 'Add your number to earn XP, or practice without it.') + '</span></div>' +
+    '<div data-acct></div>' + (n ? '<p class="small">Your first finished round of each activity each day earns XP.</p>' : '') +
     '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.replace('?', '').replace(/^./, function (c) { return c.toLowerCase(); }) + '</button></section>'; }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the EKG guide</button></div><p class="small">Medical assistants do not interpret EKGs. You learn these patterns so you can get a clean tracing and know when to call the provider. Follow your office policy. Strips are drawn for practice, and every patient is made up.</p>';
-  hud();
+  ACCT.paint(); hud();
 }
 // R is a list of {s: what was scored, ok, why}.
 function finish(k, R) {
-  var d = load(), p = mine(d), right = R.filter(function (r) { return r.ok; }).length, b = p.best[k], best = !b || right / R.length > b[0] / b[1], n = num();
+  var d = load(), p = mine(d), right = R.filter(function (r) { return r.ok; }).length, b = p.best[k], best = !b || right / R.length > b[0] / b[1], n = who();
   if (best) p.best[k] = [right, R.length]; store(d);
+  if (n) ACCT.round('EKG: ' + GAMES[k].n, R);
   if (n && window.CDG) {
     var t = new Date(), day = t.getFullYear() + '-' + (t.getMonth() + 1) + '-' + t.getDate();
     // A fixed id per activity and day means replays do not add XP. Practice mode is half XP.
@@ -286,6 +287,6 @@ function act(b) {
 }
 app.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (b) act(b); });
 app.addEventListener('keydown', function (e) { var b = e.target.closest('.spot'); if (b && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); act(b); } });
-app.addEventListener('change', function (e) { if (e.target.id !== 'pn') return; var n = +e.target.value; try { if (n >= 1 && n <= 31 && n % 1 === 0) sessionStorage.setItem('labNum', n); else sessionStorage.removeItem('labNum'); } catch (x) {} home(); if (e.target.value && !num()) $('#pmsg').textContent = 'Use a number from 1 to 31.'; });
+ACCT.onChange(function () { if (!G && $('.games')) home(); });
 home();
 })();

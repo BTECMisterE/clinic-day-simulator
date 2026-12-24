@@ -4,7 +4,8 @@
 (function () {
   'use strict';
   var L = window.LIVE;
-  var Q = new URLSearchParams(location.search);
+  // Test switches (emulator, local SDK copy) work on a developer's own computer only.
+  var Q = new URLSearchParams(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.search : '');
   var SDK = Q.get('sdk') || 'https://www.gstatic.com/firebasejs/10.12.2/';
   var STAGES = [
     ['scheduled', 'Front desk: check in', 'frontdesk'],
@@ -79,7 +80,7 @@
       '<label for="jr">Your job right now</label><select id="jr">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (saved.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
       '<h3>Open clinics</h3><div id="openList"><p class="small">Loading...</p></div>' +
       '<p class="small">Never type a real patient\'s name or information.</p></div>' +
-      '<div class="card" id="teachF" hidden><h2>Teacher</h2><p class="small">You play Dr. Patel.</p><div id="tArea"></div></div></div>') +
+      '<div class="card" id="teachF" hidden><h2>Teacher</h2><p class="small">You play Dr. Patel. See also: <a href="../board.html">student progress</a>.</p><div id="tArea"></div></div></div>') +
       '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="tutorial.html">How the live clinic works</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
     if ($('gIn')) $('gIn').addEventListener('click', googleIn);
     if ($('gOut')) $('gOut').addEventListener('click', function () {

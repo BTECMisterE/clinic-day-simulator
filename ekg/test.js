@@ -6,9 +6,9 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g/, r => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'ekg/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'ekg/'); return p; };
   const shot = async (p, n, full) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: !!full }); }, txt = p => p.locator('#app').innerText(), tap = (p, a, v) => p.click(`[data-a="${a}"]` + (v ? `[data-v="${v}"]` : ''));
-  const xp = p => p.evaluate(() => { const d = CDG._load().p[7]; return d ? d.xp : 0; }), sign = async p => { await p.fill('#pn', '7'); await p.press('#pn', 'Tab'); };
+  const xp = p => p.evaluate(() => { const d = CDG._load().p.s7; return d ? d.xp : 0; });
   const chest = async (p, v4) => { for (const k of ['V1', 'V2', 'V4', 'V3', 'V5', 'V6']) { await tap(p, 'chip', k); await tap(p, 'spot', k === 'V4' && v4 || k); } };
   const click = async (p, a, text) => { const i = await p.locator(`[data-a=${a}]:not(:disabled)`).evaluateAll((e, t) => e.findIndex(x => x.dataset.v === t), text); if (i < 0) throw Error('no answer: ' + text); await p.locator(`[data-a=${a}]:not(:disabled)`).nth(i).click(); };
   // Answers a list activity from the facts in data.js, the way a student who knows them would.
@@ -35,14 +35,14 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
       if (!right) throw Error('no right answer in ' + all.join(' | ')); if (o.bad && i !== 8) await click(p, 'fa', all.find(v => v !== right)); await click(p, 'fa', right); }
     return pt; };
   await Promise.all([(async () => {
-    const p = await open(); await shot(p, 'home', true); await sign(p); check('number is accepted', /Playing as number 7/.test(await txt(p)));
+    const p = await open({}, true); await shot(p, 'home', true); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
     await tap(p, 'play', 'place'); await shot(p, 'place'); await chest(p); await shot(p, 'place-limbs'); for (const k of ['RA', 'LA', 'RL', 'LL']) await tap(p, 'spot', k); await shot(p, 'place-done'); await tap(p, 'pdone'); check('lead placement: 10 of 10', /10 of 10/.test(await txt(p)), await txt(p)); const x = await xp(p); check('lead placement gives XP', x > 0);
     await tap(p, 'play', 'place'); await tap(p, 'spot', 'V2'); await tap(p, 'nums'); await shot(p, 'place-wrong'); await tap(p, 'spot', 'V1'); await tap(p, 'spot', 'V2'); await tap(p, 'spot', 'V3'); check('V3 before V4 is explained', /place V4 first/.test(await txt(p))); await tap(p, 'spot', 'V4'); for (const k of ['V3', 'V5', 'V6']) await tap(p, 'spot', k); await tap(p, 'spot', 'LA'); check('switched arms are explained', /left and right are flipped/.test(await txt(p))); for (const k of ['RA', 'LA', 'RL', 'LL']) await tap(p, 'spot', k); await tap(p, 'pdone'); check('three slips cost three points', /7 of 10/.test(await txt(p)), await txt(p)); check('same activity again today gives no more XP', await xp(p) === x);
   })(), ...['waves', 'trace', 'rhythm', 'what'].map(async k => {
     const p = await open(), n = { waves: 12, trace: 14, rhythm: 16, what: 8 }[k]; for (let r = 0; r < 4; r++) { await tap(p, 'play', k); await solve(p, k); const t = await txt(p); check(k + ' round ' + (r + 1) + ': all right', t.includes(n + ' of ' + n), t); if (r < 3) await tap(p, 'home'); }
     await tap(p, 'play', k); const v = await p.locator('[data-a=ans]').count(); check(k + ': at least three choices', v >= 3); }), (async () => {
-    const p = await open(); await sign(p); await tap(p, 'play', 'full'); const seen = new Set();
-    for (let r = 0; r < 25 && seen.size < 6; r++) { const q = await full(p), t = await txt(p); if (!seen.has(q.name)) check('full EKG, ' + q.name + ': every step right', /15 of 15/.test(t), t); seen.add(q.name); if (r === 0) check('clean full EKG earns the badge', await p.evaluate(() => !!CDG._load().p[7].badges.trace)); await tap(p, 'play', 'full'); }
+    const p = await open({}, true); await tap(p, 'play', 'full'); const seen = new Set();
+    for (let r = 0; r < 25 && seen.size < 6; r++) { const q = await full(p), t = await txt(p); if (!seen.has(q.name)) check('full EKG, ' + q.name + ': every step right', /15 of 15/.test(t), t); seen.add(q.name); if (r === 0) check('clean full EKG earns the badge', await p.evaluate(() => !!CDG._load().p.s7.badges.trace)); await tap(p, 'play', 'full'); }
     check('every patient was played', seen.size === 6, [...seen].join());
   })(), (async () => {
     const p = await open(); await tap(p, 'play', 'full'); await full(p, { bad: true }); await shot(p, 'full-messy', true); check('messy full EKG loses the missed steps', /1 of 15/.test(await txt(p)), await txt(p)); await tap(p, 'guide'); await shot(p, 'guide', true); check('guide lists 10 electrodes', await p.locator('table').first().locator('tbody tr').count() === 10);
