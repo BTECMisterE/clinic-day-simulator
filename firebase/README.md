@@ -24,6 +24,18 @@ Anyone with a Google account can sign in on the start page. Live clinics also ne
 ### Adding a module
 Load `game/game.js`, `firebase/config.js` and `account.js` in that order. The page needs a `.bar` at the top: a signed-in person's initials icon goes there, with their name and Sign out in a pop-up. Put `<div data-acct></div>` where the sign-in box should go (call `ACCT.paint()` after drawing it). Use `ACCT.id()` as the player for `CDG` calls, and call `ACCT.round('Module: game', R)` when a round ends. Give each item in R an AMCA category id in `a`, or list the module in `MODULE` in `progress.js` if all of it belongs to one category. `phlebotomy/drill.js` is an example.
 
+## Class assignments (assign.js, assignments.html)
+A teacher makes a class on `assignments.html` (linked from the start page and the Student progress page), gives students its 6-character code, and assigns a practice activity or a book chapter with a due date. Students type the code once on the start page, then see their assignments there. Only members of a class see its assignments, and only the teacher who made it sees the class. A student has finished when their saved work shows that activity completed after it was assigned, so nothing extra is stored when they work. For a module page, one finished game counts; for a chapter, one CMAC study quiz on it.
+
+- `classrooms/{code}`: the teacher's account ID and name, the class name, and whether new students can join.
+- `classrooms/{code}/members/{uid}`: the student's name and email from Google.
+- `classrooms/{code}/assignments/{id}`: what was assigned and when it is due.
+- `myClasses/{uid}/classrooms/{code}`: the classes a student has joined.
+
+To make a new module assignable, add `did` to its line in `menu.js`: the start of the name it passes to `ACCT.round`.
+
+These need the newest `firebase/firestore.rules`. Until they are published, students see no assignment box and everything else works as before. `firebase/tests/assign-flow.js` tests the whole flow against the emulators (run it like `progress-flow.js`).
+
 ## Live clinic (live/)
 The live clinic lets the whole class run one clinic together. The teacher opens it and gets a 6-character code, students sign in with Google and type the code to join, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
 
