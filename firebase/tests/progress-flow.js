@@ -18,6 +18,8 @@ const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: '
   const sent = p => p.waitForFunction(() => { const o = JSON.parse(localStorage.getItem('clinicday1_out') || '{}')[ACCT.id()]; return o && !Object.keys(o).length; });
 
   const A = await open('ana@school.org', 'Ana <Diaz>'); await shot(A, 'p-out'); await signIn(A); await shot(A, 'p-in');
+  { const r = await A.locator('.acctmine').boundingBox(); check('students get a large progress button', r && r.width > 600 && r.height > 50, JSON.stringify(r)); await A.setViewportSize({ width: 390, height: 800 }); await shot(A, 'p-in-phone'); check('the start page fits a phone', await A.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await A.setViewportSize({ width: 1180, height: 900 });
+    await A.click('.acctmine'); await A.waitForURL(/my\.html$/); check('it opens their own page', true); await A.goto(base + A.q); await A.waitForFunction(() => ACCT.email()); }
   check('name is shown safely', /Ana <Diaz>/.test(await A.textContent('[data-acct]')));
   await A.click('[data-set=vital]'); await shot(A, 'p-form'); await A.click('#f button:text("Start")'); check('shift belongs to the account', await A.evaluate(() => JSON.parse(localStorage.getItem('clinicday1')).n === ACCT.id()));
   await A.click('#fin'); if (await A.isVisible('#fin')) await A.click('#fin'); await A.waitForSelector('#vRev:not([hidden])'); await sent(A); check('a finished task is sent', true);

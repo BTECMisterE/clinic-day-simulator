@@ -123,14 +123,14 @@ function round(what, R, secs) {
 function paint() {
   [].forEach.call(document.querySelectorAll('[data-acct]'), function (el) {
     var t = el.dataset.acct === 'teacher';
-    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : (teacher ? '<a class="acctbtn" href="' + HOME + 'board.html">Student progress (teachers)</a> ' : '') + '<a href="' + HOME + 'my.html">My strengths and progress</a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
+    el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : (teacher ? '<a class="acctbtn" href="' + HOME + 'board.html">Student progress (teachers)</a> ' : '') + '<a class="acctmine" href="' + HOME + 'my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
       '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in to save your progress.</b> Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
       '<span class="acctmsg" role="status">' + esc(note) + '</span>';
   });
 }
 document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-acct-do]'); if (b) { if (b.dataset.acctDo === 'in') signIn(); else signOut(); } });
 var css = document.createElement('style');
-css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctbtn{background:#1b5fae;color:#fff;font-weight:700;text-decoration:none;border-radius:8px;padding:10px 16px}[data-acct] .acctbtn:hover,[data-acct] .acctbtn:focus{background:#134a8a;color:#fff}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
+css.textContent = '[data-acct]{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;border:2px solid var(--line,#b9b9be);border-radius:10px;padding:10px 14px;margin:0 0 18px}[data-acct] span{flex:0 1 auto}[data-acct] .acctbtn{background:#1b5fae;color:#fff;font-weight:700;text-decoration:none;border-radius:8px;padding:10px 16px}[data-acct] .acctbtn:hover,[data-acct] .acctbtn:focus{background:#134a8a;color:#fff}[data-acct] .acctmine{order:1;flex:1 1 100%;box-sizing:border-box;background:#a3151d;color:#fff;text-decoration:none;border-radius:10px;padding:14px 18px;text-align:center}[data-acct] .acctmine b{display:block;font-size:20px}[data-acct] .acctmine span{display:block;font-size:15px;margin-top:2px}[data-acct] .acctmine:hover,[data-acct] .acctmine:focus{background:#7d0f15;color:#fff}[data-acct] .acctmsg{flex-basis:100%;font-weight:600}[data-acct] .acctmsg:empty{display:none}';
 document.head.appendChild(css);
 
 // The signed-in student's own saved work, newest first, with anything still waiting to be sent.
