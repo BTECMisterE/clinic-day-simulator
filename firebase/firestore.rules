@@ -16,9 +16,10 @@ service cloud.firestore {
 
     // ---------- Student progress (account.js, board.html) ----------
     // progress/{uid} is one student's XP and badges. work/{id} is one finished shift or module round.
-    // Students read and write only their own. Listed teachers read everyone's and can delete it.
+    // Any Google account with a verified email can save. Each person reads and writes only their own.
+    // Listed teachers read everyone's and can delete it.
     match /progress/{uid} {
-      function mine() { return signedIn() && me() == uid && (isStudent() || isTeacher()); }
+      function mine() { return isGoogle() && me() == uid; }
       allow read: if mine() || isTeacher();
       allow create, update: if mine()
         && request.resource.data.keys().hasOnly(['name', 'email', 'xp', 'game', 'updatedAt'])
@@ -56,15 +57,16 @@ service cloud.firestore {
         && myEmail() is string
         && exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower()));
     }
-    // Students sign in with Google too. Only accounts from a school email domain
-    // (a document in schoolDomains whose ID is the domain, like cttech.org) can join a clinic.
-    function isStudent() {
-      return signedIn() && request.auth.token.email_verified == true
-        && myEmail() is string
-        && exists(/databases/$(database)/documents/schoolDomains/$(myEmail().lower().split('@')[1]));
+    // Everyone else signs in with Google too. Any account with a verified email can save progress,
+    // and can join a clinic if they have its code.
+    function isGoogle() {
+      return signedIn() && request.auth.token.email_verified == true && myEmail() is string;
     }
+    // School email domains (document ID = the domain, like cttech.org). They do not limit who can sign in:
+    // the Student progress page uses the list to tell school accounts from others.
     match /schoolDomains/{d} {
-      allow read, write: if false;
+      allow read: if isTeacher();
+      allow write: if false;
     }
     match /teacherEmails/{email} {
       allow get: if signedIn() && myEmail() is string && myEmail().lower() == email;
@@ -75,6 +77,17 @@ service cloud.firestore {
       allow delete: if isTeacher() && email != myEmail().lower();
     }
 
+    // The clinics each person has joined, so they can get back in from any computer. This only fills their
+    // own list: what they can open is still decided by the member document in the clinic itself.
+    match /joined/{uid}/clinics/{code} {
+      allow read, delete: if isGoogle() && me() == uid;
+      allow create, update: if isGoogle() && me() == uid
+        && exists(/databases/$(database)/documents/clinics/$(code)/members/$(uid))
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is number;
+    }
+
+    // A clinic belongs to the teacher who opened it. Its code is the document ID, and students get in only
+    // by knowing it: there is no list of clinics for anyone but the owner.
     match /clinics/{code} {
       function clinic() { return get(/databases/$(database)/documents/clinics/$(code)).data; }
       function ownsClinic() { return isTeacher() && clinic().teacherUid == me(); }
@@ -82,28 +95,29 @@ service cloud.firestore {
       function isMember() { return signedIn() && exists(memberPath()); }
       function myRole() { return get(memberPath()).data.role; }
 
-      allow read: if isMember() || ownsClinic();
+      allow get: if isMember() || ownsClinic();
       // A teacher can list their own clinics to come back to them.
       allow list: if isTeacher() && resource.data.teacherUid == me();
-      // Signed-in students and teachers can see which clinics are open to join.
-      allow list: if (isStudent() || isTeacher()) && resource.data.open == true;
-      // Lets a teacher check that a new code is free. Reveals nothing about real clinics.
-      allow get: if signedIn() && resource == null;
+      // Lets a teacher check that a new code is free. Teachers only, so nobody else can test codes with it.
+      allow get: if isTeacher() && resource == null;
       allow create: if isTeacher() && request.resource.data.teacherUid == me()
-        && code.matches('^[A-Z0-9]{4,8}$');
+        && code.matches('^[A-Z0-9]{6,8}$');
       allow update, delete: if ownsClinic();
 
-      // Students join by writing their own member document.
+      // Students join by writing their own member document. New ones need the clinic to be open.
+      // Someone who already joined can come back or change jobs after that.
       match /members/{uid} {
         allow read: if isMember() || ownsClinic();
         // num is the student's name as shown on the board and in scores.
-        allow create, update: if (isStudent() || isTeacher()) && me() == uid
-          && exists(/databases/$(database)/documents/clinics/$(code))
-          && clinic().open == true
+        function goodMember() {
+          return isGoogle() && me() == uid
           && request.resource.data.keys().hasOnly(['num', 'role', 'at', 'email'])
           && request.resource.data.email == myEmail().lower()
           && request.resource.data.num is string && request.resource.data.num.size() > 0 && request.resource.data.num.size() <= 40
           && request.resource.data.role in ['frontdesk', 'rooming', 'orders', 'checkout', 'any', 'patient'];
+        }
+        allow create: if goodMember() && exists(/databases/$(database)/documents/clinics/$(code)) && clinic().open == true;
+        allow update: if goodMember();
         allow delete: if (signedIn() && me() == uid) || ownsClinic();
       }
 

@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001/';
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-proxy-server'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-proxy-server'] });
   const errs = [];
   async function page(name, q = '') { const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } }); const p = await ctx.newPage(); p.on('pageerror', e => errs.push(name + ': ' + e.message)); p.on('console', m => { if (m.type() === 'error' && !/404/.test(m.text())) errs.push(name + ' console: ' + m.text()); }); await p.goto(URL + q); await p.waitForSelector('h1'); return p; }
   const T = await page('teacher', '&teacher=1&temail=teach@school.org');
@@ -11,7 +11,7 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   await T.click('#mkP'); await T.waitForSelector('#ef'); await T.selectOption('#e_tpl', 'c5'); await T.waitForTimeout(200);
   await T.fill('#e_first', 'Nora'); await T.fill('#e_last', 'Quinn'); await T.click('#ef button'); await T.waitForSelector('#next'); await T.waitForTimeout(500);
   console.log('teacher after save:', await T.textContent('#msg'));
-  async function student(name, num, role) { const p = await page(name, '&temail=' + name + '@students.school.org&tname=' + encodeURIComponent('Student ' + num)); await p.click('#gIn'); await p.waitForSelector(`[data-join="${code}"]`); await p.selectOption('#jr', role); await p.click(`[data-join="${code}"]`); await p.waitForTimeout(1200); return p; }
+  async function student(name, num, role) { const p = await page(name, '&temail=' + name + '@students.school.org&tname=' + encodeURIComponent('Student ' + num)); await p.click('#gIn'); await p.fill('#jc', code.toLowerCase()); await p.selectOption('#jr', role); await p.click('#joinF [type=submit]'); await p.waitForTimeout(1200); return p; }
   const S1 = await student('sr1', '201', 'patient'), S2 = await student('sr2', '202', 'patient'), FD = await student('fd', '101', 'frontdesk');
   console.log('sr2 sees teacher char:', await S2.locator('[data-take]').count());
   await S2.click('[data-take]'); await S2.waitForSelector('#ready'); 

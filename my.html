@@ -41,7 +41,7 @@ function load(){
  msg('Loading...');
  ACCT.ready.then(function(){if(my!==run)return;if(!ACCT.db()){msg('Could not reach the server. Check the internet and reload.');return}if(!ACCT.email())return;
   return ACCT.work().then(function(w){if(my===run)draw(w)})
- }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'Could not open your progress. Use your school Google account. If this is it, tell your teacher.':'Could not load your progress. Check the internet and reload.')});
+ }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'Could not open your progress. Tell your teacher.':'Could not load your progress. Check the internet and reload.')});
 }
 function draw(w){
  if(!w.length){msg('Nothing saved yet. Finish a task from the practice menu and it shows up here.');return}

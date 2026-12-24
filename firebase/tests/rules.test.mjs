@@ -23,23 +23,23 @@ const db = uid => env.authenticatedContext(uid, { email: uid + '@students.school
 const anon = uid => env.authenticatedContext(uid).firestore();
 // A teacher signed in with Google: verified email on the token.
 const tdb = (uid, email = uid + '@school.org', verified = true) => env.authenticatedContext(uid, { email, email_verified: verified }).firestore();
-const V = 'clinics/K7QM/visits/v1';
+const V = 'clinics/K7QM22/visits/v1';
 async function setup(stage = 'scheduled', extra = {}) {
   const t = tdb('teach');
-  await setDoc(doc(t, 'clinics/K7QM'), { teacherUid: 'teach', open: true });
+  await setDoc(doc(t, 'clinics/K7QM22'), { teacherUid: 'teach', open: true });
   await setDoc(doc(t, V), { stage, heldBy: null, heldNum: null, caseId: 'c1', ...extra });
   return t;
 }
-async function join(uid, role, num = '101') { await setDoc(doc(db(uid), `clinics/K7QM/members/${uid}`), { num, role, at: 1, email: uid + '@students.school.org' }); }
+async function join(uid, role, num = '101') { await setDoc(doc(db(uid), `clinics/K7QM22/members/${uid}`), { num, role, at: 1, email: uid + '@students.school.org' }); }
 
 test('config is unreadable', async () => {
   await assertFails(getDoc(doc(db('a'), 'config/teacher')));
 });
 test('only listed, verified Google emails are teachers', async () => {
-  await assertSucceeds(setDoc(doc(tdb('teach'), 'clinics/AAAA'), { teacherUid: 'teach', open: true }));
-  await assertFails(setDoc(doc(tdb('x', 'kid@school.org'), 'clinics/BBBB'), { teacherUid: 'x', open: true }));
-  await assertFails(setDoc(doc(tdb('y', 'teach@school.org', false), 'clinics/CCCC'), { teacherUid: 'y', open: true }));
-  await assertFails(setDoc(doc(db('z'), 'clinics/DDDD'), { teacherUid: 'z', open: true }));
+  await assertSucceeds(setDoc(doc(tdb('teach'), 'clinics/AAAA22'), { teacherUid: 'teach', open: true }));
+  await assertFails(setDoc(doc(tdb('x', 'kid@school.org'), 'clinics/BBBB22'), { teacherUid: 'x', open: true }));
+  await assertFails(setDoc(doc(tdb('y', 'teach@school.org', false), 'clinics/CCCC22'), { teacherUid: 'y', open: true }));
+  await assertFails(setDoc(doc(db('z'), 'clinics/DDDD22'), { teacherUid: 'z', open: true }));
 });
 test('teacher list: own email readable, students cannot add themselves, teachers can add others', async () => {
   await assertSucceeds(getDoc(doc(tdb('teach'), 'teacherEmails/teach@school.org')));
@@ -49,13 +49,13 @@ test('teacher list: own email readable, students cannot add themselves, teachers
   await assertFails(deleteDoc(doc(tdb('teach'), 'teacherEmails/teach@school.org')));
 });
 test('a teacher lists only their own clinics', async () => {
-  await setDoc(doc(tdb('teach'), 'clinics/AAAA'), { teacherUid: 'teach', open: true });
+  await setDoc(doc(tdb('teach'), 'clinics/AAAA22'), { teacherUid: 'teach', open: true });
   await assertSucceeds(getDocs(query(collection(tdb('teach'), 'clinics'), where('teacherUid', '==', 'teach'))));
   await assertFails(getDocs(query(collection(tdb('t2'), 'clinics'), where('teacherUid', '==', 'teach'))));
   await assertFails(getDocs(collection(tdb('teach'), 'clinics')));
 });
 test('student cannot create a clinic', async () => {
-  await assertFails(setDoc(doc(db('s'), 'clinics/ABCD'), { teacherUid: 's', open: true }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/ABCD22'), { teacherUid: 's', open: true }));
 });
 test('non-member cannot read visits; member can', async () => {
   await setup();
@@ -65,25 +65,42 @@ test('non-member cannot read visits; member can', async () => {
 });
 test('cannot join a closed clinic or with a bad role', async () => {
   const t = await setup();
-  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { num: '1', role: 'provider', at: 1, email: 's@students.school.org' }));
-  await updateDoc(doc(t, 'clinics/K7QM'), { open: false });
-  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { num: '1', role: 'any', at: 1, email: 's@students.school.org' }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM22/members/s'), { num: '1', role: 'provider', at: 1, email: 's@students.school.org' }));
+  await updateDoc(doc(t, 'clinics/K7QM22'), { open: false });
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM22/members/s'), { num: '1', role: 'any', at: 1, email: 's@students.school.org' }));
 });
-test('only school Google accounts can join, with their own email', async () => {
+test('any verified Google account with the code can join, with its own email', async () => {
   await setup();
   const m = { num: 'Ana Ruiz', role: 'frontdesk', at: 1 };
-  await assertFails(setDoc(doc(anon('a'), 'clinics/K7QM/members/a'), { ...m, email: 'a@students.school.org' }));
-  await assertFails(setDoc(doc(env.authenticatedContext('g', { email: 'g@gmail.com', email_verified: true }).firestore(), 'clinics/K7QM/members/g'), { ...m, email: 'g@gmail.com' }));
-  await assertFails(setDoc(doc(env.authenticatedContext('u', { email: 'u@students.school.org', email_verified: false }).firestore(), 'clinics/K7QM/members/u'), { ...m, email: 'u@students.school.org' }));
-  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { ...m, email: 'other@students.school.org' }));
-  await assertSucceeds(setDoc(doc(db('s'), 'clinics/K7QM/members/s'), { ...m, email: 's@students.school.org' }));
+  await assertFails(setDoc(doc(anon('a'), 'clinics/K7QM22/members/a'), { ...m, email: 'a@students.school.org' }));
+  await assertSucceeds(setDoc(doc(env.authenticatedContext('g', { email: 'g@gmail.com', email_verified: true }).firestore(), 'clinics/K7QM22/members/g'), { ...m, email: 'g@gmail.com' }));
+  await assertFails(setDoc(doc(env.authenticatedContext('u', { email: 'u@students.school.org', email_verified: false }).firestore(), 'clinics/K7QM22/members/u'), { ...m, email: 'u@students.school.org' }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM22/members/s'), { ...m, email: 'other@students.school.org' }));
+  await assertSucceeds(setDoc(doc(db('s'), 'clinics/K7QM22/members/s'), { ...m, email: 's@students.school.org' }));
 });
-test('students see only open clinics in the list', async () => {
+test('nobody can list open clinics or test codes, except a teacher checking a new code', async () => {
   const t = await setup();
-  await setDoc(doc(t, 'clinics/SHUT'), { teacherUid: 'teach', open: false });
-  await assertSucceeds(getDocs(query(collection(db('s'), 'clinics'), where('open', '==', true))));
+  await setDoc(doc(t, 'clinics/SHUT22'), { teacherUid: 'teach', open: false });
+  await assertFails(getDocs(query(collection(db('s'), 'clinics'), where('open', '==', true))));
+  await assertFails(getDocs(query(collection(tdb('t2'), 'clinics'), where('open', '==', true))));
+  await assertFails(getDoc(doc(db('s'), 'clinics/K7QM22'))); await assertFails(getDoc(doc(db('s'), 'clinics/NONE22'))); await assertSucceeds(getDoc(doc(t, 'clinics/NONE22')));
+  await assertFails(setDoc(doc(db('s'), 'clinics/NONE22/members/s'), { num: '1', role: 'any', at: 1, email: 's@students.school.org' }));
+  await assertFails(setDoc(doc(t, 'clinics/ABCD'), { teacherUid: 'teach', open: true }));
   await assertFails(getDocs(collection(db('s'), 'clinics')));
   await assertFails(getDocs(query(collection(anon('a'), 'clinics'), where('open', '==', true))));
+});
+test('a student can come back to a joined clinic, also after it closes to new students', async () => {
+  const t = await setup(); const s = db('s'), J = 'joined/s/clinics/K7QM22', m = { num: '101', at: 2, email: 's@students.school.org' };
+  await assertFails(setDoc(doc(s, J), { at: 1 }));
+  await join('s', 'rooming');
+  await assertSucceeds(setDoc(doc(s, J), { at: 1 })); await assertFails(setDoc(doc(s, J), { at: 1, x: 1 }));
+  await assertSucceeds(getDocs(collection(s, 'joined/s/clinics')));
+  await assertFails(getDocs(collection(db('b'), 'joined/s/clinics'))); await assertFails(setDoc(doc(db('b'), J), { at: 1 }));
+  await updateDoc(doc(t, 'clinics/K7QM22'), { open: false });
+  await assertSucceeds(getDoc(doc(s, 'clinics/K7QM22'))); await assertSucceeds(setDoc(doc(s, 'clinics/K7QM22/members/s'), { ...m, role: 'checkout' }));
+  await assertFails(setDoc(doc(db('b'), 'clinics/K7QM22/members/b'), { ...m, role: 'any', email: 'b@students.school.org' }));
+  await deleteDoc(doc(t, 'clinics/K7QM22/members/s')); await deleteDoc(doc(t, 'clinics/K7QM22'));
+  await assertFails(getDoc(doc(s, 'clinics/K7QM22'))); await assertSucceeds(deleteDoc(doc(s, J)));
 });
 test('full student flow with role checks', async () => {
   const t = await setup();
@@ -133,7 +150,7 @@ test('full student flow with role checks', async () => {
 });
 test('students cannot create or delete visits', async () => {
   await setup(); await join('s', 'any');
-  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM/visits/v2'), { stage: 'scheduled', heldBy: null }));
+  await assertFails(setDoc(doc(db('s'), 'clinics/K7QM22/visits/v2'), { stage: 'scheduled', heldBy: null }));
   await assertFails(deleteDoc(doc(db('s'), V)));
 });
 test('other teacher cannot change this clinic', async () => {
@@ -151,7 +168,7 @@ test('own student records still work', async () => {
 });
 
 // ---------- patient actors ----------
-const PZ = 'clinics/K7QM/personas/p1';
+const PZ = 'clinics/K7QM22/personas/p1';
 async function persona(extra = {}) {
   const t = tdb('teach');
   await setDoc(doc(t, PZ), { owner: 'teach', persona: { cc: 'x' }, claimedBy: null, claimedNum: null, ready: false, sent: false, ...extra });
@@ -175,16 +192,16 @@ test('only seniors can see and take free characters', async () => {
 });
 test('a senior can create their own character, a junior cannot', async () => {
   await setup(); await join('jr', 'any', '101'); await join('sr', 'patient', '201');
-  const mk = (u, n) => setDoc(doc(db(u), 'clinics/K7QM/personas/' + u), { owner: u, persona: {}, claimedBy: u, claimedNum: n, ready: false, sent: false });
+  const mk = (u, n) => setDoc(doc(db(u), 'clinics/K7QM22/personas/' + u), { owner: u, persona: {}, claimedBy: u, claimedNum: n, ready: false, sent: false });
   await assertFails(mk('jr', '101'));
   await assertSucceeds(mk('sr', '201'));
-  await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM/personas/x'), { owner: 'sr', persona: {}, claimedBy: 'sr', claimedNum: '201', ready: false, sent: true }));
-  await assertSucceeds(deleteDoc(doc(db('sr'), 'clinics/K7QM/personas/sr')));
+  await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM22/personas/x'), { owner: 'sr', persona: {}, claimedBy: 'sr', claimedNum: '201', ready: false, sent: true }));
+  await assertSucceeds(deleteDoc(doc(db('sr'), 'clinics/K7QM22/personas/sr')));
 });
 test('seniors cannot work charts', async () => {
   await setup(); await join('sr', 'patient', '201');
   await assertFails(updateDoc(doc(db('sr'), V), { heldBy: 'sr', heldNum: '201' }));
-  await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM/visits/v9'), { stage: 'scheduled', heldBy: null }));
+  await assertFails(setDoc(doc(db('sr'), 'clinics/K7QM22/visits/v9'), { stage: 'scheduled', heldBy: null }));
 });
 test('the senior playing a patient can only mark what they heard', async () => {
   const t = await setup(); await updateDoc(doc(t, V), { actorUid: 'sr' });
@@ -208,9 +225,16 @@ test('progress: students save and read only their own', async () => {
   await assertFails(setDoc(doc(db('b'), 'progress/a/work/w2'), W()));
   await assertFails(deleteDoc(doc(db('a'), 'progress/a/work/w1')));
 });
-test('progress: only school accounts, with their own email and known fields', async () => {
+test('progress: any verified Google account, with its own email and known fields', async () => {
   await assertFails(setDoc(doc(anon('x'), 'progress/x'), P('x')));
-  await assertFails(setDoc(doc(tdb('g', 'kid@gmail.com'), 'progress/g'), P('g', { email: 'kid@gmail.com' })));
+  const g = tdb('g', 'kid@gmail.com');
+  await assertSucceeds(setDoc(doc(g, 'progress/g'), P('g', { email: 'kid@gmail.com' })));
+  await assertSucceeds(setDoc(doc(g, 'progress/g/work/w1'), W())); await assertSucceeds(getDocs(collection(g, 'progress/g/work')));
+  await setDoc(doc(db('a'), 'progress/a'), P('a'));
+  await assertFails(getDoc(doc(g, 'progress/a'))); await assertFails(getDocs(collection(g, 'progress'))); await assertFails(setDoc(doc(g, 'progress/a'), P('a', { email: 'kid@gmail.com' })));
+  await assertFails(getDocs(query(collection(g, 'clinics'), where('open', '==', true))));
+  await assertFails(getDocs(collection(g, 'schoolDomains'))); await assertFails(getDocs(collection(db('a'), 'schoolDomains'))); await assertSucceeds(getDocs(collection(tdb('teach'), 'schoolDomains')));
+  await assertFails(setDoc(doc(tdb('teach'), 'schoolDomains/gmail.com'), { at: 1 }));
   await assertFails(setDoc(doc(tdb('u', 'u@school.org', false), 'progress/u'), P('u', { email: 'u@school.org' })));
   await assertFails(setDoc(doc(db('a'), 'progress/a'), P('a', { email: 'other@students.school.org' })));
   await assertFails(setDoc(doc(db('a'), 'progress/a'), P('a', { dob: '1/1/2009' })));

@@ -68,7 +68,7 @@ function signOut() {
 // ---- saving ----
 function doc() { return db.collection('progress').doc(user.uid); }
 function failed(e) {
-  say(e && e.code === 'permission-denied' ? 'Your progress is not saving online. Use your school Google account. If this is it, tell your teacher.' : 'Your progress is not saved online yet. It will send when the internet is back.');
+  say(e && e.code === 'permission-denied' ? 'Your progress is not saving online yet. It is kept on this device. Tell your teacher.' : 'Your progress is not saved online yet. It will send when the internet is back.');
 }
 // Bring in progress from other computers once, then send ours. Work that has not gone out stays in OUT.
 function sync() {
@@ -125,7 +125,7 @@ function paint() {
   [].forEach.call(document.querySelectorAll('[data-acct]'), function (el) {
     var t = el.dataset.acct === 'teacher';
     el.innerHTML = (user ? '<span>Signed in as <b>' + esc(user.name) + '</b>.' + (note || t ? '' : ' Your progress is saved to your Google account.') + '</span> ' + (t || el.dataset.acct === 'mine' ? '' : (teacher ? '<a class="acctbtn" href="' + HOME + 'board.html">Student progress (teachers)</a> ' : '') + '<a class="acctmine" href="' + HOME + 'my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a> ') + '<button type="button" class="quiet" data-acct-do="out">Sign out</button>' :
-      '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in to save your progress.</b> Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
+      '<span>' + (t ? 'Sign in with your teacher Google account.' : '<b>Sign in with any Google account to save your progress.</b> The teachers who run this site can see your name, email and scores. Without it you can still practice, but you earn no XP and your teacher will not see your work.') + '</span> <button type="button" data-acct-do="in">Sign in with Google</button>') +
       '<span class="acctmsg" role="status">' + esc(note) + '</span>';
   });
 }

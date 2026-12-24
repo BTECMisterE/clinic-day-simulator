@@ -42,7 +42,8 @@
   function roleOk(stage) { if (!st.me) return false; var need = (STAGES.find(function (x) { return x[0] === stage; }) || [])[2]; return need && need !== 'teacher' && (st.me.role === 'any' || st.me.role === need); }
   function setMsg(m, bad) { st.msg = m ? { text: m, bad: !!bad } : ''; var el = $('msg'); if (el) { el.textContent = m || ''; el.className = 'msg' + (bad ? ' bad' : ''); } }
   function load(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = SDK + src; s.onload = ok; s.onerror = function () { bad(new Error('blocked')); }; document.head.appendChild(s); }); }
-  function code4() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; for (var i = 0; i < 4; i++) s += a[Math.floor(Math.random() * a.length)]; return s; }
+  // The code is what lets people in, so it has to be hard to guess: 6 of 32 characters, about a billion codes.
+  function newCode() { var a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = ''; crypto.getRandomValues(new Uint8Array(6)).forEach(function (n) { s += a[n % 32]; }); return s; }
   function clinicRef(c) { return db.collection('clinics').doc(c || st.code); }
   function visitRef(id) { return clinicRef().collection('visits').doc(id); }
   function errText(e) { return (e && e.code === 'permission-denied') ? 'Not allowed.' : ((e && e.message) || String(e)); }
@@ -74,12 +75,12 @@
     app.innerHTML =
       '<h1>Live clinic</h1><p class="lead">The whole class runs one clinic together. Each patient\'s chart moves from the front desk to rooming, to Dr. Patel, to in-office orders, to checkout, and shows up on everyone\'s screen as it moves.</p>' +
       '<p id="msg" class="msg" role="status"></p>' +
-      (!g ? '<div class="card signin"><h2>Sign in</h2><p class="small">Students and teachers: sign in with your school Google account.</p><button type="button" id="gIn">Sign in with Google</button></div>' :
+      (!g ? '<div class="card signin"><h2>Sign in</h2><p class="small">Students and teachers: sign in with your Google account.</p><button type="button" id="gIn">Sign in with Google</button></div>' :
       '<p class="small">Signed in as <b>' + esc(g.displayName || g.email) + '</b> (' + esc(g.email) + ') · <button type="button" class="link" id="gOut">Sign out</button></p>' +
-      '<div class="two"><div class="card" id="joinF"><h2>Join a clinic</h2>' +
+      '<div class="two"><div><div class="card" id="mine" hidden></div><form class="card" id="joinF"><h2>Join a clinic</h2>' +
+      '<label for="jc">Clinic code from your teacher</label><input id="jc" class="jcode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
       '<label for="jr">Your job right now</label><select id="jr">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (saved.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
-      '<h3>Open clinics</h3><div id="openList"><p class="small">Loading...</p></div>' +
-      '<p class="small">Never type a real patient\'s name or information.</p></div>' +
+      '<button type="submit">Join the clinic</button><p class="small">Never type a real patient\'s name or information.</p></form></div>' +
       '<div class="card" id="teachF" hidden><h2>Teacher</h2><p class="small">You play Dr. Patel. See also: <a href="../board.html">student progress</a>.</p><div id="tArea"></div></div></div>') +
       '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="tutorial.html">How the live clinic works</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
     if ($('gIn')) $('gIn').addEventListener('click', googleIn);
@@ -87,34 +88,46 @@
       setMsg('Signing out...');
       auth.signOut().then(function () { return auth.signInAnonymously(); }).then(function (u) { uid = u.user.uid; st.teacherOk = false; setMsg(''); render(); }, function (e) { setMsg(errText(e), 1); });
     });
-    if (g) { loadOpenClinics(saved); loadTeacherArea(); }
+    if (g) { $('joinF').addEventListener('submit', function (e) { e.preventDefault(); join($('jc').value, $('jr').value); }); loadJoined(); loadTeacherArea(); }
     if (st.msg) setMsg(st.msg.text, st.msg.bad);
   }
   function remember(o) { var s = {}; try { s = JSON.parse(localStorage.getItem('liveclinic') || '{}'); } catch (e) {} Object.assign(s, o); try { localStorage.setItem('liveclinic', JSON.stringify(s)); } catch (e) {} }
   function myEmail() { var g = gUser(); return g ? g.email.toLowerCase() : ''; }
   function myName() { var g = gUser(); return ((g && (g.displayName || g.email.split('@')[0])) || '').trim().slice(0, 40); }
-  function loadOpenClinics(saved) {
-    db.collection('clinics').where('open', '==', true).get().then(function (qs) {
-      var rows = qs.docs.map(function (d) { return Object.assign({ code: d.id }, d.data()); }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-      var l = $('openList'); if (!l) return;
-      l.innerHTML = rows.length ? '<ul class="clist">' + rows.map(function (c) {
-        return '<li><button type="button" data-join="' + esc(c.code) + '"' + (c.code === saved.code ? '' : ' class="quiet"') + '>Join ' + esc(c.teacherName || 'clinic') + ' · ' + esc(c.code) + '</button> <span class="small">started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></li>';
-      }).join('') + '</ul><button type="button" class="link small" id="reList">Refresh the list</button>' : '<p class="small">No clinic is open yet. Wait for your teacher to start one, then <button type="button" class="link" id="reList">refresh the list</button>.</p>';
-      l.querySelectorAll('[data-join]').forEach(function (b) { b.addEventListener('click', function () { join(b.getAttribute('data-join'), $('jr').value); }); });
-      if ($('reList')) $('reList').addEventListener('click', function () { l.innerHTML = '<p class="small">Loading...</p>'; loadOpenClinics(saved); });
-    }, function (e) {
-      var l = $('openList'); if (!l) return;
-      l.innerHTML = '<p class="msg bad">' + (e && e.code === 'permission-denied' ? esc(myEmail()) + ' is not a school account. Sign out and sign in with your school Google account.' : 'Could not load clinics: ' + esc(errText(e))) + '</p>';
-    });
+  // Clinics this account has joined, from joined/{uid}/clinics, so a student can get back in from any computer.
+  // Deleted clinics and ones more than 7 days old drop off the list.
+  function loadJoined() {
+    var me = uid, col = db.collection('joined').doc(me).collection('clinics');
+    col.get().then(function (qs) {
+      return Promise.all(qs.docs.map(function (d) {
+        var gone = function () { d.ref.delete().catch(function () {}); return null; };
+        return clinicRef(d.id).get().then(function (c) {
+          if (!c.exists || Date.now() - (c.data().createdAt || 0) > 7 * 864e5) return gone();
+          return clinicRef(d.id).collection('members').doc(me).get().then(function (m) { return m.exists ? { code: d.id, c: c.data(), m: m.data() } : gone(); });
+        }).catch(function (e) { return e && e.code === 'permission-denied' ? gone() : null; });
+      }));
+    }).then(function (rows) {
+      rows = rows.filter(Boolean).sort(function (a, b) { return (b.m.at || 0) - (a.m.at || 0); });
+      var l = $('mine'); if (!l || me !== uid || !rows.length) return;
+      l.innerHTML = '<h2>Go back to your clinic</h2><ul class="clist">' + rows.map(function (r, i) {
+        var job = ROLES.filter(function (x) { return x[0] === r.m.role; })[0];
+        return '<li><button type="button" data-rejoin="' + i + '"' + (i ? ' class="quiet"' : '') + '>Rejoin ' + esc(r.c.teacherName || 'clinic') + ' \u00b7 ' + esc(r.code) + '</button> <span class="small">' + esc(job ? job[1] : '') + ', started ' + esc(new Date(r.c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + '</span></li>';
+      }).join('') + '</ul><p class="small">You keep your job and any chart you were working on.</p>';
+      l.hidden = false;
+      l.querySelectorAll('[data-rejoin]').forEach(function (b) { b.addEventListener('click', function () { var r = rows[+b.getAttribute('data-rejoin')]; enter(r.code, r.m.num, r.m.role); }); });
+    }).catch(function () {});
   }
 
+  function enter(code, num, role) { st.code = code; st.me = { num: num, role: role }; st.teacher = false; remember({ role: role }); listen(); }
   function join(code, role) {
-    var num = myName();
+    var num = myName(), me = uid;
+    code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (!/^[A-Z0-9]{4,8}$/.test(code)) return setMsg('Type the clinic code from your teacher.', 1);
     setMsg('Joining...');
-    clinicRef(code).collection('members').doc(uid).set({ num: num, role: role, at: Date.now(), email: myEmail() }).then(function () {
-      st.code = code; st.me = { num: num, role: role }; st.teacher = false; remember({ code: code, role: role });
-      listen();
-    }).catch(function (e) { setMsg(e && e.code === 'permission-denied' ? 'Could not join. The clinic may be closed, or this is not a school account.' : 'Could not join: ' + errText(e), 1); });
+    clinicRef(code).collection('members').doc(me).set({ num: num, role: role, at: Date.now(), email: myEmail() }).then(function () {
+      db.collection('joined').doc(me).collection('clinics').doc(code).set({ at: Date.now() }).catch(function () {});
+      enter(code, num, role);
+    }).catch(function (e) { setMsg(e && e.code === 'permission-denied' ? 'Could not join. Check the code with your teacher. The clinic may also be closed to new students.' : 'Could not join: ' + errText(e), 1); });
   }
 
   // ---------- teacher sign-in (Google) ----------
@@ -207,12 +220,12 @@
     }).catch(function (e) { setMsg(errText(e), 1); });
   }
   function makeClinic(tries) {
-    var c = code4();
+    var c = newCode();
     return clinicRef(c).get().then(function (d) { return d.exists; }, function () { return true; }).then(function (taken) {
       if (taken) { if (tries > 0) return makeClinic(tries - 1); throw new Error('Could not make a code. Try again.'); }
       var now = Date.now();
       return clinicRef(c).set({ teacherUid: uid, teacherName: myName(), open: true, createdAt: now, expiresAt: firebase.firestore.Timestamp.fromMillis(now + 7 * 864e5), next: 0, title: 'Patel Family Medicine' }).then(function () {
-        st.code = c; remember({ tcode: c }); listen();
+        st.code = c; listen();
       });
     });
   }
@@ -269,9 +282,9 @@
     if (st.view === 'scores') return viewScores();
     if (st.view === 'actor') return viewActor();
     if (st.view === 'editor') return viewEditor();
-    app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">' + (st.teacher ? 'You are Dr. Patel. Students join with code <b>' + esc(st.code) + '</b>.' : esc(st.me.num) + ' · <label class="inl" for="rr">Job</label> <select id="rr" class="inl">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (st.me.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') + '</p></div>' +
+    app.innerHTML = '<div class="top"><div><h1>Clinic ' + esc(st.code) + '</h1><p class="small">' + (st.teacher ? 'You are Dr. Patel.' : esc(st.me.num) + ' · <label class="inl" for="rr">Job</label> <select id="rr" class="inl">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (st.me.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>') + '</p></div>' +
       '<div class="row"><button type="button" class="quiet" id="toScores">' + (st.teacher ? 'Class scores' : 'My scores') + '</button><button type="button" class="quiet" id="leave">' + (st.teacher ? 'All my clinics' : 'Leave') + '</button></div></div>' +
-      (st.teacher ? teacherBar() : '') + '<p id="msg" class="msg" role="status"></p>' + (st.teacher ? '' : '<div id="callout"></div>') + '<div id="board" class="board"></div>';
+      (st.teacher ? '<div class="codebox">' + ((st.clinic || {}).open === false ? '<span>Closed to new students. Students who already joined can still come back.</span>' : '<span>Students: open Live clinic, sign in and type this code</span><b>' + esc(st.code) + '</b>') + '</div>' + teacherBar() : '') + '<p id="msg" class="msg" role="status"></p>' + (st.teacher ? '' : '<div id="callout"></div>') + '<div id="board" class="board"></div>';
     if ($('rr')) $('rr').addEventListener('change', function () { var r = this.value; clinicRef().collection('members').doc(uid).set({ num: st.me.num, role: r, at: Date.now(), email: myEmail() }).then(function () { st.me.role = r; remember({ role: r }); renderBoard(); }, function (e) { setMsg('Could not change job: ' + errText(e), 1); }); });
     $('toScores').addEventListener('click', function () { st.view = 'scores'; render(); });
     $('leave').addEventListener('click', function () { st.unsub.forEach(function (f) { f(); }); st.unsub = []; clearInterval(autoTimer); autoTimer = null; st.autoMin = 0; st.teacher = false; st.code = ''; st.visits = {}; st.view = 'start'; st.msg = ''; render(); });
