@@ -42,6 +42,68 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Class assignments (assign.js, assignments.html) ----------
+    // classrooms/{code} is one teacher's class. The code is the document ID, and students get in only by
+    // knowing it: nobody but the owner can list classes. Assignments are read only by that class.
+    // Finished work is not stored here: it is read from progress/{uid}/work above.
+    match /classrooms/{code} {
+      function room() { return get(/databases/$(database)/documents/classrooms/$(code)).data; }
+      function ownsRoom() { return isTeacher() && room().teacherUid == me(); }
+      function inRoom() { return isGoogle() && exists(/databases/$(database)/documents/classrooms/$(code)/members/$(me())); }
+      function goodRoom() {
+        return request.resource.data.keys().hasOnly(['teacherUid', 'teacherName', 'name', 'open', 'at'])
+          && request.resource.data.teacherUid == me()
+          && request.resource.data.teacherName is string && request.resource.data.teacherName.size() <= 80
+          && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+          && request.resource.data.open is bool;
+      }
+      // Anyone signed in who has the code can see the class name before joining.
+      allow get: if isGoogle();
+      allow list: if isTeacher() && resource.data.teacherUid == me();
+      allow create: if isTeacher() && code.matches('^[A-Z0-9]{6}$') && goodRoom();
+      allow update: if isTeacher() && resource.data.teacherUid == me() && goodRoom();
+      allow delete: if isTeacher() && resource.data.teacherUid == me();
+
+      match /members/{uid} {
+        function goodStudent() {
+          return isGoogle() && me() == uid
+            && request.resource.data.keys().hasOnly(['name', 'email', 'at'])
+            && request.resource.data.email == myEmail().lower()
+            && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 80
+            && request.resource.data.at is number;
+        }
+        // Students see only their own entry, not who else is in the class.
+        allow get: if (signedIn() && me() == uid) || ownsRoom();
+        allow list: if ownsRoom();
+        allow create: if goodStudent()
+          && exists(/databases/$(database)/documents/classrooms/$(code)) && room().open == true;
+        allow update: if goodStudent();
+        allow delete: if (signedIn() && me() == uid) || ownsRoom();
+      }
+
+      match /assignments/{id} {
+        allow read: if inRoom() || ownsRoom();
+        allow create, update: if ownsRoom()
+          && request.resource.data.keys().hasOnly(['title', 'match', 'exact', 'go', 'due', 'at'])
+          && request.resource.data.title is string && request.resource.data.title.size() <= 120
+          && request.resource.data.match is string && request.resource.data.match.size() > 0 && request.resource.data.match.size() <= 120
+          && request.resource.data.exact is bool
+          && request.resource.data.go is string && request.resource.data.go.size() <= 60
+          && request.resource.data.due is string && request.resource.data.due.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.at is number;
+        allow delete: if ownsRoom();
+      }
+    }
+
+    // The classes each student has joined. This only fills their own list: what they can read is still
+    // decided by the member document in the class itself.
+    match /myClasses/{uid}/classrooms/{code} {
+      allow read, delete: if isGoogle() && me() == uid;
+      allow create, update: if isGoogle() && me() == uid
+        && exists(/databases/$(database)/documents/classrooms/$(code)/members/$(uid))
+        && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is number;
+    }
+
     // ---------- Live clinic ----------
     // Nothing under config is readable or writable from the app.
     match /config/{doc} {
