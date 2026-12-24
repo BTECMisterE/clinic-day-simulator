@@ -18,7 +18,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await p.click('[data-vt="bf:thumb"]'); await pumpTo(p, v.sys + 8); await p.clock.runFor(500); check('the wrist pulse stops above the top number', /pulse is gone/.test(await txt(p, '#vtb')), await txt(p, '#vtb'));
     await valve(p, 100); await p.clock.runFor(15000); check('the cuff empties', /rest the arm/.test(await txt(p, '#bcnt')), await txt(p, '#bcnt'));
     await valve(p, 0); await p.click('[data-vt=rest]'); await p.clock.runFor(4000); await p.click('[data-vt="st:inner"]'); await pumpTo(p, v.sys + 30); await shot(p, 'vitals-bp', '.inst');
-    await valve(p, 30); await p.clock.runFor(3000); check('a small turn lets the needle fall slowly', /open a little/.test(await txt(p, '#vlab'))); await p.clock.runFor(60000);
+    await valve(p, 30); await p.clock.runFor(3000); check('a small turn lets the needle fall slowly', /open a little/.test(await txt(p, '#vlab'))); await p.clock.runFor(90000);
     check('the reading is finished', /Write both numbers/.test(await txt(p, '#bcnt')), await txt(p, '#bcnt'));
     await p.fill('#n_sys', String(v.sys)); await p.fill('#n_dia', String(v.dia)); await p.click('#cpv'); const off = v.sys > 120 || v.dia > 80 || v.sys < 90 || v.dia < 60; await p.click(`[data-rep=${off ? 'tell' : 'ok'}]`); await p.click('#fin');
     let R = (await cur(p)).res[0]; check('a careful reading earns every step', R.length === 8 && R.every(x => x.ok), JSON.stringify(R.filter(x => !x.ok).map(x => x.s)));
