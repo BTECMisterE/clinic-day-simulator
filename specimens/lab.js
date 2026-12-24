@@ -61,7 +61,7 @@ function tapPic(p) {
 // ---- start screen ----
 function home() {
   stopAll(); G = null; var d = load(), p = mine(d), n = ACCT.id();
-  var tile = function (k) { var g = meta(k), b = p[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + (g.len || 'One patient, start to chart') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'; };
+  var tile = function (k) { var g = meta(k), b = p[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + (g.len || 'One patient, start to chart') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">' + (D.STATIONS[k] ? 'Start ' + g.n.toLowerCase() : 'Start practice') + '</button></section>'; };
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Specimen testing lab</h1><p>Run the waived tests a medical assistant runs: check the patient, check the kit, collect, time it, read it and report it.</p></div>' +
     '<div data-acct></div><div class="row"><label><input type="checkbox" id="ut"' + (d.untimed ? ' checked' : '') + '> No clocks</label>' + (n ? '<span class="small">Your first finished round of each activity each day earns XP.</span>' : '') + '</div>' +
     '<h2>Test stations</h2><div class="games">' + Object.keys(D.STATIONS).map(tile).join('') + '</div><h2>Quick practice</h2><div class="games">' + Object.keys(QUIZ).map(tile).join('') + '</div>' +
