@@ -67,12 +67,15 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q.click('#asks [data-q="0"]'); check('a right answer says so', /Right.*Why: ./.test(await q.textContent('#asks .fb'))); await q.click('#fin'); check('the right answer is graded', /: 1 of 1 /.test(await q.textContent('#rh'))); await c.close();
   }
   { // Every question of every chapter can come up, shows its feedback, and counts in the score and the saved progress.
-    const q = await open({ as: 's6' }), seen = new Set();
+    const q = await open({ as: 's6' }), seen = new Set(), rounds = new Set(), key = s => s.tasks.map(t => t.ch + '.' + t.q).join();
     for (let i = 0; i < 8; i++) {
       if (i) { await q.click('#out'); await q.click('#rsno'); }
-      await q.click('[data-set=chap]'); await q.click('#f button:text("Start")'); if (await q.isVisible('#oldN')) await q.click('#oldN');
-      (await cur(q)).tasks.forEach(t => seen.add(t.q)); await q.evaluate(() => { for (const k of Object.keys(localStorage)) if (k === 'clinicday1_ns6') localStorage.removeItem(k); });
+      await q.click('[data-set=chap]'); await q.click('#f button:text("Start")');
+      if (i === 1) { await q.click('#oldY'); check('continue keeps the same questions', key(await cur(q)) === [...rounds][0]); await q.click('#out'); await q.click('#rsno'); await q.click('[data-set=chap]'); await q.click('#f button:text("Start")'); }
+      if (i) await q.click('#oldN');
+      (await cur(q)).tasks.forEach(t => seen.add(t.q)); rounds.add(key(await cur(q)));
     }
+    check('starting again gives new questions each time', rounds.size === 8, rounds.size);
     check('all 6 questions of a chapter are in the mix', [0, 1, 2, 3, 4, 5].every(i => seen.has(i)), [...seen].join());
     // One long shift that holds every question once, answered right and wrong in turn.
     const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), at = src.indexOf('const CQ=['), sizes = new Function(src.slice(at, src.indexOf('\nconst CASES=', at)) + '\nreturn CQ')().map(c => c[2].length), total = sizes.reduce((x, y) => x + y, 0);
@@ -84,7 +87,8 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
       return { n, bad, all: all.length, ok: all.filter(v => v.ok).length, sent: x && x.groups.reduce((a, g) => a + g.n, 0), missed: x && x.missed.length, group: x && x.groups[0] };
     });
     check('every chapter question shows its feedback', w.n === total && !w.bad.length, JSON.stringify(w));
-    check('score and saved progress count every chapter question', w.all === total && w.ok === Math.ceil(total / 2) && w.sent === total, JSON.stringify(w)); await q.context().close();
+    check('score and saved progress count every chapter question', w.all === total && w.ok === Math.ceil(total / 2) && w.sent === total, JSON.stringify(w));
+    await q.click('#out'); await q.click('#rsno'); await q.click('[data-set=chap]'); await q.click('#f button:text("Start")'); check('after a finished shift, a new one starts without asking', await q.isVisible('#vWork') && !(await cur(q)).end); await q.context().close();
   }
   { // The chart button in the exam room must not pass for a step card.
     const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);
