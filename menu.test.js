@@ -39,6 +39,23 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     const ask = await q.textContent('#pop p'); await q.click('#pop [data-po="0"]'); check('an answer shows its result in the pop-up', await q.isVisible('#pop') && await q.textContent('#pop p') !== ask);
     await q.click('#pop [data-po="ok"]'); check('Close puts the pop-up away and keeps the chart', !await q.isVisible('#pop') && await q.isVisible('#c_phone')); await c.close();
   }
+  { // Every pop-up says right away whether the choice was the best one, and why.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=free]'); await q.fill('#num', '8'); await q.press('#num', 'Enter'); const bad = [];
+    for (let i = 0; i < 5; i++) for (const k of [0, 1]) { await q.evaluate(v => { const m = Math.random; Math.random = () => { Math.random = m; return v; }; }, (i + .5) / 5); await q.clock.fastForward(310000);
+      await q.click(`#pop [data-po="${k}"]`); const t = await q.textContent('#pop .fb'); if (k ? !/Not the best choice.*Best choice: .*Why: ./.test(t) : !/Right.*Why: ./.test(t)) bad.push(i + '/' + k + ' ' + t);
+      if (SHOTS && i === 3) await q.locator('#pop').screenshot({ path: path.join(SHOTS, 'pop-' + k + '.png') }); await q.click('#pop [data-po="ok"]'); }
+    check('every pop-up gives feedback for both choices', !bad.length, bad.join(' | ')); await c.close();
+  }
+  { // Chapter questions, scope of practice included: feedback at once, and the first answer is the one that counts.
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c.newPage(); await c.route(/fonts\.g/, r => r.abort()); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=chap]'); await q.fill('#num', '9'); await q.press('#num', 'Enter');
+    await q.click('#asks [data-q="2"]'); const t = await q.textContent('#asks .fb'); check('a wrong answer shows the best choice and why', /Not the best choice.*Best choice: .*Why: ./.test(t), t);
+    check('the feedback is on screen', await q.evaluate(() => { const r = document.querySelector('#asks .fb').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
+    check('the answer cannot be changed after the feedback', await q.isDisabled('#asks [data-q="0"]')); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, 'cq-wrong.png') });
+    await q.click('#fin'); check('the wrong answer is graded as missed', /: 0 of 1 /.test(await q.textContent('#rh'))); await q.click('#nx');
+    await q.click('#asks [data-q="0"]'); check('a right answer says so', /Right.*Why: ./.test(await q.textContent('#asks .fb'))); await q.click('#fin'); check('the right answer is graded', /: 1 of 1 /.test(await q.textContent('#rh'))); await c.close();
+  }
   { // The chart button in the exam room must not pass for a step card.
     const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g/, r => r.abort()); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=pick]'); await q.check('#sk_4'); await q.fill('#num', '6'); await q.press('#num', 'Enter'); await q.goto(base + 'menu.js');

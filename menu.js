@@ -13,7 +13,8 @@ window.MENU = [
   ] },
   { group: 'Front desk and charting', items: [
     { set: 'all', name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
-    { set: 'free', name: 'Free charting', text: 'Open any made-up chart and practice. No tasks.', icon: 'chart' }
+    { set: 'free', name: 'Free charting', text: 'Open any made-up chart and practice. No tasks.', icon: 'chart' },
+    { href: 'insurance/', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' }
   ] },
   { group: 'Whole visits', items: [
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
