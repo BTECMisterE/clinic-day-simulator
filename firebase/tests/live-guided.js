@@ -35,7 +35,7 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
 async function next(p) { await click(p, '#nextS'); }
 async function student(name, role) {
   const p = await page(name, '&temail=' + name + '@students.school.org&tname=' + encodeURIComponent('Student ' + name.toUpperCase()));
-  await click(p, '#gIn'); const b = await wait(p, '[data-join]'); p.d.querySelector('#jr').value = role; b.click(); await wait(p, role === 'patient' ? '#actor' : '#board'); return p;
+  await click(p, '#gIn'); await wait(p, '#jc'); p.d.querySelector('#jc').value = Object.keys(SHARED.docs).filter(k => /^clinics\/[^/]+$/.test(k))[0].split('/')[1]; p.d.querySelector('#jr').value = role; p.d.querySelector('#joinF [type=submit]').click(); await wait(p, role === 'patient' ? '#actor' : '#board'); return p;
 }
 
 (async () => {

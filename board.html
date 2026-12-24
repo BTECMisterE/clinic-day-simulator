@@ -36,36 +36,44 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 // Teacher page. Only accounts listed in Firestore teacherEmails can load it (see firebase/README.md).
 (function(){
 'use strict';
-var $=function(i){return document.getElementById(i)},ST=[],view='class',open=null,sort='name',ask=false,run=0;
+var $=function(i){return document.getElementById(i)},ALL=[],ST=[],SCH=[],scope='school',view='class',open=null,sort='name',ask=false,run=0;
 var esc=PROG.esc,day=PROG.day,topics=PROG.topics,word=PROG.word;
 function msg(m){$('msg').textContent=m||'';$('msg').hidden=!m}
 
 function load(){
- var my=++run;ST=[];open=null;$('out').innerHTML='';
+ var my=++run;ALL=[];ST=[];open=null;$('out').innerHTML='';
  if(!ACCT.id()){msg('Teachers: sign in with Google to see your students.');return}
  msg('Loading...');
  ACCT.ready.then(function(){var db=ACCT.db();if(my!==run)return;if(!db){msg('Could not reach the server. Check the internet and reload.');return}if(!ACCT.email())return;
   return db.collection('teacherEmails').doc(ACCT.email()).get().then(function(d){
    if(my!==run)return;if(!d.exists){msg('This page is for teachers. '+ACCT.email()+' is not on the teacher list.');return}
-   return db.collection('progress').get().then(function(q){return Promise.all(q.docs.map(function(s){return s.ref.collection('work').get().then(function(w){
-     var v=s.data(),g={};try{g=JSON.parse(v.game)||{}}catch(e){}
-     var work=w.docs.map(function(x){return x.data()}).sort(function(a,b){return b.at-a.at});
-     return{id:s.id,name:v.name,email:v.email,xp:+v.xp||0,badges:Object.keys(g.badges||{}).length,work:work,topics:topics(work),cats:PROG.cats(work),last:work.length?work[0].at:0}})}))
-   }).then(function(r){if(my!==run)return;ST=r;msg('');draw()})})
+   // If the school list cannot be read, the teacher's own email domain counts as the school.
+   return Promise.all([db.collection('progress').get(),db.collection('schoolDomains').get().then(function(q){return q.docs.map(function(x){return x.id})},function(){return[ACCT.email().split('@')[1]]})]).then(function(r){
+    if(my!==run)return;SCH=r[1];
+    ALL=r[0].docs.map(function(s){var v=s.data(),g={};try{g=JSON.parse(v.game)||{}}catch(e){}return{id:s.id,ref:s.ref,name:v.name,email:v.email,xp:+v.xp||0,badges:Object.keys(g.badges||{}).length,work:null}});
+    return pick(my)})})
  }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'The database refused. Publish the newest rules in Firebase (Firestore > Rules), then reload.':'Could not load: '+((e&&e.message)||e))});
+}
+function school(s){return SCH.indexOf(String(s.email).toLowerCase().split('@')[1])>=0}
+function group(k){return ALL.filter(function(s){return k==='all'||school(s)===(k==='school')})}
+// Shows one group. Work is read from the database only for the people in it, the first time they are shown.
+function pick(my){
+ var l=group(scope),need=l.filter(function(s){return!s.work});if(need.length)msg('Loading...');
+ return Promise.all(need.map(function(s){return s.ref.collection('work').get().then(function(w){var work=w.docs.map(function(x){return x.data()}).sort(function(a,b){return b.at-a.at});s.topics=topics(work);s.cats=PROG.cats(work);s.last=work.length?work[0].at:0;s.work=work})})).then(function(){if(my!==run)return;ST=l;msg('');draw()});
 }
 function ready(s){return Object.keys(s.topics).filter(function(k){return s.topics[k].ready}).length}
 function sorted(){return ST.slice().sort(function(a,b){return sort==='xp'?b.xp-a.xp||a.name.localeCompare(b.name):sort==='last'?b.last-a.last:a.name.localeCompare(b.name)})}
 function draw(){
  if(open){var s=ST.filter(function(x){return x.id===open})[0];if(s){one(s);return}open=null}
  var tab=function(k,t){return'<button type="button" data-view="'+k+'"'+(view===k?' aria-pressed="true"':' class="quiet" aria-pressed="false"')+'>'+t+'</button>'};
- var h='<div class="tools no-print">'+tab('class','Students')+tab('cats','AMCA categories')+tab('topics','Topics')+tab('board','Leaderboard')+(view==='class'?'<label>Sort by <select id="sort"><option value="name">name</option><option value="xp">XP</option><option value="last">last active</option></select></label>':'')+'<button type="button" class="quiet" id="csv">Download spreadsheet</button><button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>';
- if(!ST.length)h+='<p>No students have saved work yet. They show up here after they sign in and finish a task.</p>';
+ var opt=function(k,t){return'<option value="'+k+'">'+t+' ('+group(k).length+')</option>'};
+ var h='<div class="tools no-print"><label>Show <select id="scope">'+opt('school','school accounts')+opt('other','other accounts')+opt('all','everyone')+'</select></label></div><div class="tools no-print">'+tab('class','Students')+tab('cats','AMCA categories')+tab('topics','Topics')+tab('board','Leaderboard')+(view==='class'?'<label>Sort by <select id="sort"><option value="name">name</option><option value="xp">XP</option><option value="last">last active</option></select></label>':'')+'<button type="button" class="quiet" id="csv">Download spreadsheet</button><button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>';
+ if(!ST.length)h+='<p>'+(scope==='other'?'Nobody outside the school has saved work yet.':'No students have saved work yet. They show up here after they sign in and finish a task.')+'</p>';
  else if(view==='class')h+='<div class="scroll"><table><thead><tr><th>Student</th><th>Rank</th><th>XP</th><th>Badges</th><th>Strongest</th><th>Work on first</th><th>Topics ready</th><th>Finished</th><th>Last active</th></tr></thead><tbody>'+sorted().map(function(s){return'<tr><td><button type="button" class="name" data-open="'+esc(s.id)+'">'+esc(s.name)+'</button></td><td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td><td>'+s.badges+'</td><td>'+esc(PROG.names(s.cats,'strong')[0]||'')+'</td><td>'+esc((PROG.next(s.cats)[0]||{c:{n:''}}).c.n)+'</td><td>'+ready(s)+' of '+Object.keys(s.topics).length+' tried</td><td>'+s.work.filter(function(w){return w.done}).length+'</td><td>'+esc(day(s.last)||'Not yet')+'</td></tr>'}).join('')+'</tbody></table></div>';
  else if(view==='cats')h+=catView();
  else if(view==='board'){var rows=ST.filter(function(s){return s.xp>0}).sort(function(a,b){return b.xp-a.xp||a.name.localeCompare(b.name)});h+='<div class="scroll"><table><thead><tr><th>Place</th><th>Student</th><th>Rank</th><th>XP</th></tr></thead><tbody>'+rows.map(function(s){return'<tr><td>'+(1+rows.filter(function(x){return x.xp>s.xp}).length)+'</td><td>'+esc(s.name)+'</td><td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td></tr>'}).join('')+'</tbody></table></div>'}
  else h+='<p class="small">Ready means passed at least once with no hints: 80% or better with no critical step missed.</p><div class="scroll"><table><thead><tr><th>Topic</th><th>Ready</th><th>Needs review</th></tr></thead><tbody>'+allTopics().map(function(k){var on=ST.filter(function(s){return s.topics[k]&&s.topics[k].own}),no=on.filter(function(s){return!s.topics[k].ready});return'<tr><td>'+esc(k)+'</td><td>'+(on.length-no.length)+' of '+on.length+'</td><td>'+esc(no.map(function(s){return s.name}).join(', '))+'</td></tr>'}).join('')+'</tbody></table></div>';
- $('out').innerHTML=h;if($('sort'))$('sort').value=sort;
+ $('out').innerHTML=h;$('scope').value=scope;if($('sort'))$('sort').value=sort;
 }
 // Class picture for each exam category. The class score is the average of the students who have a level.
 function catView(){return'<p class="small">The weakest categories are listed first. For one student, open Students and pick a name.</p><div class="scroll"><table><thead><tr><th>AMCA category</th><th>On the exam</th><th>Class score</th><th>Strong</th><th>Getting there</th><th>Needs work</th><th>Not enough yet</th></tr></thead><tbody>'+PROG.CATS.map(function(c,i){var l=ST.map(function(s){return{s:s,r:s.cats[i]}}),on=l.filter(function(x){return x.r.level!=='none'}),of=function(k){return on.filter(function(x){return x.r.level===k})},who=function(k){return of(k).map(function(x){return x.s.name}).sort().join(', ')},avg=on.length?Math.round(on.reduce(function(a,x){return a+x.r.v},0)/on.length):null;return{v:avg==null?999:avg,h:'<tr><td>'+esc(c.n)+'</td><td>'+(c.q?c.q+' of 160':'<span class="small">Not its own category</span>')+'</td><td>'+(avg==null?'<span class="small">None yet</span>':PROG.meter(avg,on.reduce(function(a,x){return a+x.r.n},0)))+'</td><td>'+of('strong').length+'</td><td>'+esc(who('mid'))+'</td><td>'+esc(who('weak'))+'</td><td>'+(l.length-on.length)+'</td></tr>'}}).sort(function(a,b){return a.v-b.v}).map(function(x){return x.h}).join('')+'</tbody></table></div>'}
@@ -75,13 +83,13 @@ function one(s){
  '<h3>Strengths by AMCA category</h3>'+PROG.catTable(s.cats)+'<h3>Topics</h3>'+PROG.topicTable(s.topics)+'<h3>Work</h3>'+PROG.workTable(s.work);
 }
 function del(s){var d=ACCT.db().collection('progress').doc(s.id);msg('Deleting...');
- d.collection('work').get().then(function(q){return Promise.all(q.docs.map(function(x){return x.ref.delete()}))}).then(function(){return d.delete()}).then(function(){ST=ST.filter(function(x){return x!==s});open=null;ask=false;draw();msg('Deleted '+s.name+'.')},function(e){msg('Could not delete everything: '+((e&&e.message)||e)+'. Refresh and try again.')})}
+ d.collection('work').get().then(function(q){return Promise.all(q.docs.map(function(x){return x.ref.delete()}))}).then(function(){return d.delete()}).then(function(){ALL=ALL.filter(function(x){return x!==s});ST=ST.filter(function(x){return x!==s});open=null;ask=false;draw();msg('Deleted '+s.name+'.')},function(e){msg('Could not delete everything: '+((e&&e.message)||e)+'. Refresh and try again.')})}
 function csv(){var ks=allTopics(),q=function(v){v=String(v==null?'':v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'};
  var rows=[['Student','Email','Rank','XP','Badges','Finished','Last active'].concat(PROG.CATS.map(function(c){return'AMCA: '+c.n+' (%)'}),ks)].concat(sorted().map(function(s){return[s.name,s.email,CDG.rankOf(s.xp).name,s.xp,s.badges,s.work.filter(function(w){return w.done}).length,day(s.last)].concat(s.cats.map(function(r){return r.level==='none'?'':r.v}),ks.map(function(k){return s.topics[k]?word(s.topics[k]):''}))}));
  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(function(r){return r.map(q).join(',')}).join('\r\n')],{type:'text/csv'}));a.download='student-progress.csv';a.click()}
 $('out').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var s=ST.filter(function(x){return x.id===open})[0];
  if(b.dataset.view){view=b.dataset.view;draw()}else if(b.dataset.open){open=b.dataset.open;ask=false;draw();scrollTo(0,0)}else if(b.id==='back'){open=null;draw()}else if(b.id==='pr')print();else if(b.id==='re')load();else if(b.id==='csv')csv();else if(b.id==='del'){ask=true;draw()}else if(b.id==='delN'){ask=false;draw()}else if(b.id==='delY')del(s)});
-$('out').addEventListener('change',function(e){if(e.target.id==='sort'){sort=e.target.value;draw()}});
+$('out').addEventListener('change',function(e){if(e.target.id==='sort'){sort=e.target.value;draw()}else if(e.target.id==='scope'){scope=e.target.value;pick(++run).catch(function(x){msg('Could not load: '+((x&&x.message)||x))})}});
 var who='-';function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}}ACCT.onChange(check);check();
 })();
 </script>

@@ -1,7 +1,7 @@
 const { chromium } = require('playwright');
 const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001/';
 (async () => {
-  const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-proxy-server'] });
+  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-proxy-server'] });
   const errs = [];
   async function page(name, q = '') {
     const ctx = await b.newContext({ viewport: { width: 1300, height: 900 } }); const p = await ctx.newPage();
@@ -11,7 +11,7 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   }
   // Not on the teacher list: Google sign-in works but no teacher tools.
   const X = await page('notschool', '&temail=kid@gmail.com');
-  await X.click('#gIn'); await X.waitForSelector('#openList .msg'); console.log('not school:', await X.textContent('#openList'), '| teacher box hidden:', await X.locator('#teachF').isHidden());
+  await X.click('#gIn'); await X.fill('#jc', 'WRONG2'); await X.click('#joinF [type=submit]'); await X.waitForSelector('#msg.bad'); console.log('wrong code:', await X.textContent('#msg'), '| teacher box hidden:', await X.locator('#teachF').isHidden());
   const T = await page('teacher', '&teacher=1&temail=teach@school.org');
   await T.click('#gIn'); await T.waitForSelector('#tNew'); await T.click('#tNew');
   await T.waitForSelector('#next'); const code = (await T.textContent('h1')).replace('Clinic ', '').trim(); console.log('code', code);
@@ -19,10 +19,15 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   await T.reload(); await T.waitForSelector('[data-go]'); console.log('after reload still signed in:', await T.textContent('#teachF p.small'));
   await T.click('[data-go="' + code + '"]'); await T.waitForSelector('#next');
   await T.click('#next'); await T.waitForTimeout(800);
-  async function student(name, num, role) { const p = await page(name, '&temail=' + name + '@students.school.org&tname=' + encodeURIComponent('Student ' + num)); await p.click('#gIn'); await p.waitForSelector(`[data-join="${code}"]`); await p.selectOption('#jr', role); await p.click(`[data-join="${code}"]`); await p.waitForSelector('#board'); return p; }
-  const FD = await student('fd', '101', 'frontdesk'), RM = await student('rm', '102', 'rooming'), MA = await student('ma', '103', 'orders'), CO = await student('co', '104', 'checkout');
-  await FD.waitForSelector('[data-act=take]'); console.log('rm sees take?', await RM.locator('[data-act=take]').count());
-  await FD.click('[data-act=take]'); await FD.waitForSelector('#flow'); await FD.click('#hintB'); console.log('hint1:', await FD.textContent('#hintT'));
+  async function student(name, num, role) { const p = await page(name, '&temail=' + name + '@students.school.org&tname=' + encodeURIComponent('Student ' + num)); await p.click('#gIn'); await p.fill('#jc', code.toLowerCase()); await p.selectOption('#jr', role); await p.click('#joinF [type=submit]'); await p.waitForSelector('#board'); return p; }
+  let FD = await student('fd', '101', 'frontdesk'), RM = await student('rm', '102', 'rooming'), MA = await student('ma', '103', 'orders'), CO = await student('co', '104', 'checkout');
+  // Disconnected: the front desk student takes a chart, then comes back on another computer after the clinic closed to new students.
+  await FD.waitForSelector('[data-act=take]'); await FD.click('[data-act=take]'); await FD.waitForSelector('#flow'); await T.screenshot({ path: '/tmp/code.png' }); await T.click('#openT'); await T.waitForSelector('text=Closed to new students'); await FD.context().close();
+  const FD2 = await page('fd2', '&temail=fd@students.school.org&tname=Student%20101'); await FD2.click('#gIn'); await FD2.waitForSelector('[data-rejoin]'); await FD2.screenshot({ path: '/tmp/rejoin.png' }); console.log('rejoin list:', await FD2.textContent('#mine')); await FD2.click('[data-rejoin]'); await FD2.waitForSelector('#popGo'); console.log('after rejoin:', await FD2.textContent('#callout'), '| job', await FD2.inputValue('#rr'));
+  await X.fill('#jc', code); await X.click('#joinF [type=submit]'); await X.waitForSelector('#msg.bad'); console.log('closed to new:', await X.textContent('#msg')); await T.click('#openT'); await T.waitForSelector('.codebox b');
+  await X.click('#joinF [type=submit]'); await X.waitForSelector('#board'); console.log('personal account joins with the code'); await X.context().close(); FD = FD2; await FD.click('#leave'); await FD.click('[data-rejoin]'); await FD.waitForSelector('#popGo'); await FD.click('#popGo'); await FD.waitForSelector('#flow');
+  console.log('rm sees take?', await RM.locator('[data-act=take]').count());
+  await FD.click('#hintB'); console.log('hint1:', await FD.textContent('#hintT'));
   // Guided chart: walk the front desk workflow with Next.
   await FD.click('[data-ask=id]'); await FD.click('#nextS'); await FD.selectOption('#f_ptType', 'returning'); await FD.click('#nextS');
   await FD.click('[data-ask=chg]'); await FD.fill('#f_addr', '72 Maple Ave, Bristol, CT'); await FD.click('#nextS');
@@ -59,6 +64,8 @@ const URL = 'http://127.0.0.1:8000/live/?emu=127.0.0.1&sdk=http://127.0.0.1:8001
   await T.click('#toScores'); await T.waitForSelector('.tbl'); console.log('scores:', await T.textContent('.tbl'));
   await T.screenshot({ path: '/tmp/scores.png', fullPage: true });
   await RM.click('#toScores'); await RM.waitForTimeout(300); console.log('rm my scores:', (await RM.textContent('#app')).slice(0, 200));
+  await T.reload(); await T.waitForSelector(`[data-del="${code}"]`); await T.click(`[data-del="${code}"]`); await T.click('.delask .yes'); await T.waitForSelector('text=deleted.');
+  await CO.reload(); await CO.waitForSelector('#jc'); await CO.waitForTimeout(1500); console.log('deleted clinic offers no rejoin:', await CO.locator('#mine').isHidden());
   console.log('ERRORS', errs);
   await b.close();
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });
