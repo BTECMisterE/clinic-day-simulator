@@ -15,7 +15,7 @@ var CATS = [
   { id: '3.06', n: 'Giving medications', q: 11, go: 'chap', on: 'Chapter questions' },
   { id: '4.01', n: 'Office reception', q: 10, go: 'all', on: 'Front desk shift' },
   { id: '4.02', n: 'Medical records', q: 10, go: 'all', on: 'Front desk shift' },
-  { id: '4.03', n: 'Care coordination and education', q: 5 },
+  { id: '4.03', n: 'Care coordination and education', q: 5, go: 'study/', on: 'CMAC study questions' },
   { id: '4.04', n: 'Billing and insurance', q: 11, go: 'insurance/', on: 'Insurance and billing desk' },
   { id: '4.05', n: 'Office management and safety', q: 6, go: 'chap', on: 'Chapter questions' },
   { id: '0', n: 'Body systems and medical terms', q: 0, go: 'chap', on: 'Chapter questions' }
