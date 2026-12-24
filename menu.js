@@ -9,6 +9,7 @@ window.MENU = [
     { set: 'bp', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
     { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
     { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
+    { href: 'medication/', name: 'Medication lab', text: 'Read the order, check the seven rights, do the dose math, pick the syringe and site, and chart it.', ch: 'Ch. 26', icon: 'pill', did: 'Medications: ', amca: '3.06' },
     { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' }
   ] },
   { group: 'Front desk and charting', items: [
@@ -38,5 +39,6 @@ window.MENU_ICONS = {
   book: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14',
   cap: 'M2 9l10-5 10 5-10 5zM6 11v5c2 2 4 3 6 3s4-1 6-3v-5M22 9v6',
   ekg: 'M2 13h5l2-3 3 9 3-15 2 9h5',
-  card: 'M3 6h18v12H3zM3 10h18M6 15h5'
+  card: 'M3 6h18v12H3zM3 10h18M6 15h5',
+  pill: 'M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8zM12 8v8'
 };
