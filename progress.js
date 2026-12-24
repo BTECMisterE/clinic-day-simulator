@@ -12,7 +12,7 @@ var CATS = [
   { id: '3.03', n: 'Specimens and diagnostic testing', q: 40, go: 'specimens/', on: 'Specimen testing lab', and: ['phlebotomy/', 'Phlebotomy lab'] },
   { id: '3.04', n: 'Patient intake', q: 8, go: 'vital', on: 'Vital signs' },
   { id: '3.05', n: 'Assisting with exams and procedures', q: 13, go: 'pick', on: 'Skills lab: sterile field, sutures, irrigation' },
-  { id: '3.06', n: 'Giving medications', q: 11, go: 'chap', on: 'Chapter questions' },
+  { id: '3.06', n: 'Giving medications', q: 11, go: 'medication/', on: 'Medication lab' },
   { id: '4.01', n: 'Office reception', q: 10, go: 'all', on: 'Front desk shift' },
   { id: '4.02', n: 'Medical records', q: 10, go: 'all', on: 'Front desk shift' },
   { id: '4.03', n: 'Care coordination and education', q: 5, go: 'education/', on: 'Patient education practice' },
@@ -21,7 +21,7 @@ var CATS = [
   { id: '0', n: 'Body systems and medical terms', q: 0, go: 'chap', on: 'Chapter questions' }
 ];
 // A module that does not label its steps counts toward its own category.
-var MODULE = { 'Phlebotomy: ': '3.03', 'Specimens: ': '3.03', 'EKG: ': '3.02', 'Insurance: ': '4.04', 'Patient education: ': '4.03' };
+var MODULE = { 'Phlebotomy: ': '3.03', 'Specimens: ': '3.03', 'EKG: ': '3.02', 'Medications: ': '3.06', 'Insurance: ': '4.04', 'Patient education: ': '4.03' };
 var MIN = 5, RECENT = 30, STRONG = 80, WEAK = 60;
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var day = function (t) { return t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
