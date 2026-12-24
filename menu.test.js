@@ -66,6 +66,26 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q.click('#fin'); check('the wrong answer is graded as missed', /: 0 of 1 /.test(await q.textContent('#rh'))); await q.click('#nx');
     await q.click('#asks [data-q="0"]'); check('a right answer says so', /Right.*Why: ./.test(await q.textContent('#asks .fb'))); await q.click('#fin'); check('the right answer is graded', /: 1 of 1 /.test(await q.textContent('#rh'))); await c.close();
   }
+  { // Every question of every chapter can come up, shows its feedback, and counts in the score and the saved progress.
+    const q = await open({ as: 's6' }), seen = new Set();
+    for (let i = 0; i < 8; i++) {
+      if (i) { await q.click('#out'); await q.click('#rsno'); }
+      await q.click('[data-set=chap]'); await q.click('#f button:text("Start")'); if (await q.isVisible('#oldN')) await q.click('#oldN');
+      (await cur(q)).tasks.forEach(t => seen.add(t.q)); await q.evaluate(() => { for (const k of Object.keys(localStorage)) if (k === 'clinicday1_ns6') localStorage.removeItem(k); });
+    }
+    check('all 6 questions of a chapter are in the mix', [0, 1, 2, 3, 4, 5].every(i => seen.has(i)), [...seen].join());
+    // One long shift that holds every question once, answered right and wrong in turn.
+    const src = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8'), at = src.indexOf('const CQ=['), sizes = new Function(src.slice(at, src.indexOf('\nconst CASES=', at)) + '\nreturn CQ')().map(c => c[2].length), total = sizes.reduce((x, y) => x + y, 0);
+    await q.goto(base + 'menu.js'); await q.evaluate(sizes => { const s = JSON.parse(localStorage.getItem('clinicday1')), t = s.tasks[0]; s.tasks = sizes.flatMap((n, ch) => Array.from({ length: n }, (_, i) => Object.assign({}, t, { ch, q: i, ans: -1 }))); s.i = 0; s.res = []; s.fl = {}; s.rev = s.end = false; localStorage.setItem('clinicday1', JSON.stringify(s)); }, sizes);
+    await q.goto(base); const w = await q.evaluate(() => {
+      const $ = i => document.getElementById(i), bad = []; let n = 0;
+      while ($('vEnd').hidden && n < 400) { const k = n % 2; document.querySelector(`#asks [data-q="${k}"]`).click(); const f = document.querySelector('#asks .fb').textContent; if (!(k ? /Not the best choice.*Best choice: .+Why: .+/ : /Right.*Why: .+/).test(f)) bad.push(n + ' ' + $('tt').textContent); $('fin').click(); $('nx').click(); n++; }
+      const s = JSON.parse(localStorage.getItem('clinicday1')), all = s.res.flat(), x = Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s6).filter(v => v.done).pop();
+      return { n, bad, all: all.length, ok: all.filter(v => v.ok).length, sent: x && x.groups.reduce((a, g) => a + g.n, 0), missed: x && x.missed.length, group: x && x.groups[0] };
+    });
+    check('every chapter question shows its feedback', w.n === total && !w.bad.length, JSON.stringify(w));
+    check('score and saved progress count every chapter question', w.all === total && w.ok === Math.ceil(total / 2) && w.sent === total, JSON.stringify(w)); await q.context().close();
+  }
   { // The chart button in the exam room must not pass for a step card.
     const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=pick]'); await q.check('#sk_4'); await q.click('#f button:text("Start")'); await q.goto(base + 'menu.js');
