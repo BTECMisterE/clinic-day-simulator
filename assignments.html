@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Class assignments - Clinic Day Simulator</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light}
+body{font:16px/1.45 Archivo,system-ui,sans-serif;margin:0;color:#17171a;background:#fff}
+.bar{background:#17171a;color:#fff;padding:10px 24px;font-weight:600}.bar a{color:#fff;margin-left:16px}
+main{max-width:1000px;margin:0 auto;padding:16px 24px 40px}h2{margin:28px 0 8px}h3{margin:0}
+button,select,input{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:2px solid #17171a;background:#17171a;color:#fff;cursor:pointer;min-height:44px;box-sizing:border-box;max-width:100%}
+button.quiet,select,input{background:#fff;color:#17171a}
+label{display:grid;gap:4px;font-weight:600;font-size:14px;max-width:100%}
+.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:12px 0}
+.code{font-size:34px;font-weight:800;letter-spacing:.12em}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:8px}
+th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid #dcdde0}
+details{border:1px solid #b9b9be;border-radius:10px;padding:10px 14px;margin:10px 0}summary{cursor:pointer;min-height:32px}
+.ok{color:#22682a;font-weight:600}.bad{color:#a3161d;font-weight:600}.small{font-size:14px;color:#55555c}
+@media print{.bar,.no-print,[data-acct]{display:none!important}main{padding:0}}
+</style>
+</head>
+<body>
+<div class="bar">Clinic Day Simulator <a href="./">Main Menu</a><a href="board.html">Student progress</a></div>
+<main>
+<h1>Class assignments</h1>
+<div data-acct="teacher"></div>
+<p id="msg" role="status">Loading...</p>
+<div id="out"></div>
+</main>
+<script src="game/game.js"></script>
+<script src="firebase/config.js"></script>
+<script src="account.js"></script>
+<script src="menu.js"></script>
+<script src="study/data.js"></script>
+<script src="assign.js"></script>
+<script>
+// Teacher page. A teacher sees only the classes they made (see firebase/firestore.rules).
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i)},ROOMS=[],cur=null,run=0,who='-',busy=false,shown={};
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
+var when=function(t){return new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})};
+var ACTS=ASSIGN.activities(),CHAPS=ASSIGN.chapters(),ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function msg(m){$('msg').textContent=m||'';$('msg').hidden=!m}
+function fail(e){msg(e&&e.code==='permission-denied'?'The database refused. Publish the newest rules in Firebase (Firestore > Rules), then reload.':'Could not reach the server. Check the internet and reload.')}
+function db(){return ACCT.db()}
+function ref(code){return db().collection('classrooms').doc(code)}
+function docs(q){return q.docs.map(function(x){var v=x.data();v.id=x.id;return v})}
+
+function load(){
+ var my=++run;ROOMS=[];cur=null;$('out').innerHTML='';
+ if(!ACCT.id()){msg('Teachers: sign in with Google to make a class.');return}
+ msg('Loading...');
+ ACCT.ready.then(function(){if(my!==run)return;if(!db()){msg('Could not reach the server. Check the internet and reload.');return}if(!ACCT.email())return;
+  return db().collection('teacherEmails').doc(ACCT.email()).get().then(function(d){
+   if(my!==run)return;if(!d.exists){msg('This page is for teachers. '+ACCT.email()+' is not on the teacher list.');return}
+   return db().collection('classrooms').where('teacherUid','==',ACCT.id()).get().then(function(q){
+    if(my!==run)return;ROOMS=docs(q).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
+    if(!ROOMS.length){msg('');draw();return}
+    var last=null;try{last=localStorage.getItem('clinicday1_class')}catch(e){}
+    return open(ROOMS.some(function(r){return r.id===last})?last:ROOMS[0].id)})})
+ }).catch(function(e){if(my===run)fail(e)});
+}
+// Reads one class. Only work finished since the oldest assignment is read, to keep database reads low.
+function open(code){
+ var my=++run,r=ROOMS.filter(function(x){return x.id===code})[0];if(!r)return;msg('Loading...');
+ try{localStorage.setItem('clinicday1_class',code)}catch(e){}
+ return Promise.all([ref(code).collection('members').get(),ref(code).collection('assignments').get()]).then(function(d){
+  var members=docs(d[0]).sort(function(a,b){return a.name.localeCompare(b.name)}),list=docs(d[1]).sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:a.at-b.at});
+  var since=list.length?Math.min.apply(null,list.map(function(a){return a.at})):0;
+  return Promise.all(members.map(function(m){if(!list.length){m.work=[];return}return db().collection('progress').doc(m.id).collection('work').where('at','>=',since).get().then(function(w){m.work=w.docs.map(function(x){return x.data()})})})).then(function(){
+   if(my!==run)return;r.members=members;r.list=list;cur=r;msg('');draw()})
+ }).catch(function(e){if(my===run)fail(e)});
+}
+function options(){
+ var group=function(label,l,k){return'<optgroup label="'+label+'">'+l.map(function(x,i){return'<option value="'+k+i+'">'+esc(x.title)+'</option>'}).join('')+'</optgroup>'};
+ return'<option value="">Choose one</option>'+group('Practice activities',ACTS,'a')+group('Book chapters (CMAC study quiz)',CHAPS,'c');
+}
+function cell(a,m){
+ var r=ASSIGN.result(a,m.work);
+ if(r)return'<span class="ok">\u2713 Finished '+esc(when(r.at))+(r.late?' (late)':'')+'</span>'+(r.best==null?'':', best '+r.best+'%');
+ return Date.now()>ASSIGN.dueEnd(a)?'<span class="bad">Missing</span>':'<span class="small">Not yet</span>';
+}
+function assignment(a){
+ var l=cur.members,n=l.filter(function(m){return ASSIGN.result(a,m.work)}).length;
+ return'<details data-a="'+esc(a.id)+'"'+(shown[a.id]?' open':'')+'><summary><b>'+esc(a.title)+'</b>, due '+esc(ASSIGN.day(a.due))+': '+n+' of '+l.length+' finished</summary>'+
+  (l.length?'<div class="scroll"><table><thead><tr><th>Student</th><th>Status</th></tr></thead><tbody>'+l.map(function(m){return'<tr><td>'+esc(m.name)+'</td><td>'+cell(a,m)+'</td></tr>'}).join('')+'</tbody></table></div>':'<p>No students have joined yet.</p>')+
+  '<div class="tools no-print"><button type="button" class="quiet" data-drop="'+esc(a.id)+'">Remove this assignment</button></div></details>';
+}
+function draw(){
+ var make='<form id="newc" class="tools no-print"><label>New class name<input id="cname" maxlength="60" placeholder="Period 2" required></label><button>Make class</button></form>';
+ if(!cur){$('out').innerHTML='<p>Make a class, then give students its code. Only students who join with your code get your assignments.</p>'+make;return}
+ var h='<div class="tools no-print">'+(ROOMS.length>1?'<label>Class<select id="pick">'+ROOMS.map(function(r){return'<option value="'+r.id+'">'+esc(r.name)+'</option>'}).join('')+'</select></label>':'')+'<button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>'+
+  '<h2>'+esc(cur.name)+'</h2><p>Class code: <span class="code">'+esc(cur.id)+'</span></p><p class="small">Students sign in on the Main Menu, open "Have a class code?" and type it in.'+(cur.open?'':' <b>New students cannot join right now.</b>')+'</p>'+
+  '<h2 class="no-print">Assign something</h2><form id="newa" class="tools no-print"><label>What<select id="what" required>'+options()+'</select></label><label>Due date<input type="date" id="due" required></label><button>Assign</button></form><p class="small no-print">A student has finished it when they complete it after you assign it. For a practice lab, one finished game counts.</p>'+
+  '<h2>Assignments</h2>'+(cur.list.length?cur.list.map(assignment).join(''):'<p>Nothing assigned yet.</p>')+
+  '<h2>Students ('+cur.members.length+')</h2>'+(cur.members.length?'<div class="scroll"><table><tbody>'+cur.members.map(function(m){return'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.email)+'</td><td class="no-print"><button type="button" class="quiet" data-kick="'+esc(m.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table></div>':'<p>Nobody yet.</p>')+
+  '<div class="tools no-print"><button type="button" class="quiet" id="lock">'+(cur.open?'Stop new students joining':'Let students join again')+'</button><button type="button" class="quiet" id="delc">Delete this class</button></div><h2 class="no-print">Another class</h2>'+make;
+ $('out').innerHTML=h;if($('pick'))$('pick').value=cur.id;
+}
+// Runs one change at a time, then reads the class again.
+function change(job,after){if(busy)return;busy=true;job().then(function(){busy=false;return after()},function(e){busy=false;msg(e&&e.say||'That did not save. '+(e&&e.code==='permission-denied'?'The database refused it.':'Check the internet and try again.'))})}
+function newCode(tries){var a=new Uint32Array(6),c='';crypto.getRandomValues(a);for(var i=0;i<6;i++)c+=ALPHA[a[i]%ALPHA.length];return ref(c).get().then(function(d){if(!d.exists)return c;if(tries>4)throw new Error('no code');return newCode(tries+1)})}
+function makeClass(name){var code;change(function(){return newCode(0).then(function(c){code=c;return ref(c).set({teacherUid:ACCT.id(),teacherName:ACCT.name(),name:name,open:true,at:Date.now()})}).then(function(){ROOMS.push({id:code,name:name,open:true,teacherUid:ACCT.id()})})},function(){return open(code)})}
+function assign(v,due){var x=(v[0]==='a'?ACTS:CHAPS)[+v.slice(1)];if(!x)return;var id;change(function(){var d=ref(cur.id).collection('assignments').doc();id=d.id;return d.set({title:x.title.slice(0,120),match:x.match,exact:x.exact,go:x.go,due:due,at:Date.now()})},function(){shown[id]=true;return open(cur.id)})}
+function all(q){return q.get().then(function(s){return Promise.all(s.docs.map(function(x){return x.ref.delete()}))})}
+function deleteClass(){var code=cur.id;change(function(){return all(ref(code).collection('assignments')).then(function(){return all(ref(code).collection('members'))}).then(function(){return ref(code).delete()})},function(){ROOMS=ROOMS.filter(function(r){return r.id!==code});cur=null;if(ROOMS.length)return open(ROOMS[0].id);msg('Class deleted.');draw()})}
+// Buttons that remove something ask for a second tap.
+function sure(b){if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Tap again. This cannot be undone.';return false}
+$('out').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.form)return;
+ if(b.id==='re')open(cur.id);else if(b.id==='pr'){[].forEach.call(document.querySelectorAll('details'),function(d){d.open=true});print()}
+ else if(b.id==='lock')change(function(){return ref(cur.id).update({open:!cur.open}).then(function(){cur.open=!cur.open})},function(){draw()});
+ else if(b.id==='delc'){if(sure(b))deleteClass()}
+ else if(b.dataset.drop){if(sure(b))change(function(){return ref(cur.id).collection('assignments').doc(b.dataset.drop).delete()},function(){return open(cur.id)})}
+ else if(b.dataset.kick){if(sure(b))change(function(){return ref(cur.id).collection('members').doc(b.dataset.kick).delete()},function(){return open(cur.id)})}
+});
+$('out').addEventListener('submit',function(e){e.preventDefault();
+ if(e.target.id==='newc'){var n=$('cname').value.trim().slice(0,60);if(n)makeClass(n)}else if($('what').value&&$('due').value)assign($('what').value,$('due').value)});
+$('out').addEventListener('change',function(e){if(e.target.id==='pick')open(e.target.value)});
+$('out').addEventListener('toggle',function(e){if(e.target.dataset.a)shown[e.target.dataset.a]=e.target.open},true);
+function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}}ACCT.onChange(check);check();
+})();
+</script>
+</body>
+</html>

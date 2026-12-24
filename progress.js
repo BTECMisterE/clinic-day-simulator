@@ -9,7 +9,7 @@ var CATS = [
   { id: '2', n: 'Medical law and ethics', q: 6, go: 'chap', on: 'Chapter questions' },
   { id: '3.01', n: 'Infection control', q: 16, go: 'pick', on: 'Skills lab: handwashing, PPE, sterile wrapping' },
   { id: '3.02', n: 'EKG testing', q: 8, go: 'ekg/', on: 'EKG lab' },
-  { id: '3.03', n: 'Specimens and diagnostic testing', q: 40, go: 'phlebotomy/', on: 'Phlebotomy lab' },
+  { id: '3.03', n: 'Specimens and diagnostic testing', q: 40, go: 'specimens/', on: 'Specimen testing lab', and: ['phlebotomy/', 'Phlebotomy lab'] },
   { id: '3.04', n: 'Patient intake', q: 8, go: 'vital', on: 'Vital signs' },
   { id: '3.05', n: 'Assisting with exams and procedures', q: 13, go: 'pick', on: 'Skills lab: sterile field, sutures, irrigation' },
   { id: '3.06', n: 'Giving medications', q: 11, go: 'chap', on: 'Chapter questions' },
@@ -21,7 +21,7 @@ var CATS = [
   { id: '0', n: 'Body systems and medical terms', q: 0, go: 'chap', on: 'Chapter questions' }
 ];
 // A module that does not label its steps counts toward its own category.
-var MODULE = { 'Phlebotomy: ': '3.03', 'EKG: ': '3.02', 'Insurance: ': '4.04', 'Patient education: ': '4.03' };
+var MODULE = { 'Phlebotomy: ': '3.03', 'Specimens: ': '3.03', 'EKG: ': '3.02', 'Insurance: ': '4.04', 'Patient education: ': '4.03' };
 var MIN = 5, RECENT = 30, STRONG = 80, WEAK = 60;
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var day = function (t) { return t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
@@ -59,7 +59,7 @@ var ICON = { strong: '\u2713', mid: '\u25D0', weak: '!', none: '\u2013' };
 function level(r) { return '<span class="lv lv-' + r.level + '"><i aria-hidden="true">' + ICON[r.level] + '</i>' + WORD[r.level] + '</span>'; }
 function meter(v, n) { return '<span class="mt" title="' + v + '% right, ' + n + ' answered"><span class="mtb"><span style="width:' + v + '%"></span></span><b>' + v + '%</b></span>'; }
 function change(r) { return r.dir ? (r.dir === 'up' ? '\u2191 Going up' : r.dir === 'down' ? '\u2193 Slipping' : 'Steady') + ', ' + r.was + '% to ' + r.is + '%' : ''; }
-function link(c) { return c.go ? '<a href="' + (/\/$/.test(c.go) ? c.go : './#go=' + c.go) + '">' + esc(c.on) + '</a>' : '<span class="small">Nothing in the simulator yet</span>'; }
+function link(c) { return c.go ? '<a href="' + (/\/$/.test(c.go) ? c.go : './#go=' + c.go) + '">' + esc(c.on) + '</a>' + (c.and ? '<br><a href="' + c.and[0] + '">' + esc(c.and[1]) + '</a>' : '') : '<span class="small">Nothing in the simulator yet</span>'; }
 // What to study next: the most exam questions still to win comes first.
 function next(st) { return st.filter(function (r) { return r.c.q && (r.level === 'weak' || r.level === 'mid'); }).sort(function (a, b) { return (100 - b.v) * b.c.q - (100 - a.v) * a.c.q; }); }
 function names(st, lv) { return st.filter(function (r) { return r.level === lv; }).sort(function (a, b) { return lv === 'strong' ? b.v - a.v : a.v - b.v; }).map(function (r) { return r.c.n; }); }
