@@ -20,7 +20,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
     check('signed out: offers Google sign-in', await p.isVisible('[data-acct-do=in]')); await tap(p, 'topic', 0); await tap(p, 'quiz'); await pick(p, false); await p.reload();
     check('signed out: progress lasts while the tab is open', /tried 1 of 582/.test(await txt(p))); check('signed out: nothing goes in the game record', await p.evaluate(() => !Object.keys(CDG._load().p).length));
   })(), (async () => { // quizzes
-    const p = await open({}, true); await shot(p, 'home', true); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
+    const p = await open({}, true); await shot(p, 'home', true); check('shows who is signed in', /^AD/.test(await p.textContent('.bar .acctic')));
     const i = await topicNo(p, 'Infection Control'); await tap(p, 'topic', i); await shot(p, 'topic'); await tap(p, 'quiz'); await pick(p, false); check('a wrong answer shows the right one and why', /Not quite. The answer is:/.test(await txt(p))); await shot(p, 'quiz-wrong');
     check('choices lock after an answer', await p.locator('.opts button:enabled').count() === 0); await tap(p, 'next'); await quiz(p, 1); check('topic quiz score', /8 of 10/.test(await txt(p)), await txt(p)); await shot(p, 'quiz-end');
     const x1 = await xp(p), o = await out(p); check('topic quiz gives XP', x1 > 0); check('the round waits to be sent', o.length === 1 && o[0].what === 'CMAC study: Infection Control' && o[0].groups[0].ok === 8 && o[0].groups[0].p && o[0].missed.length === 2, JSON.stringify(o));

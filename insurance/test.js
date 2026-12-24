@@ -37,7 +37,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
 
   // Independent parts run side by side.
   await Promise.all([(async () => {
-  const p = await open({}, true); await shot(p, 'home'); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
+  const p = await open({}, true); await shot(p, 'home'); check('shows who is signed in', /^AD/.test(await p.textContent('.bar .acctic')));
   const m = await p.evaluate(() => { const bad = []; for (const t of ['copay', 'ded', 'split', 'cap', 'oon']) for (let i = 0; i < 3000; i++) { const b = DESK_T.bill(t), a = b.a, ok = Object.values(a).every(x => x >= 0 && Math.abs(x * 100 - Math.round(x * 100)) < 1e-6) && Math.abs(a.w + a.p + a.i - b.ch) < 1e-6 && (t !== 'cap' || (a.p === b.cap && a.c > b.cap)) && (t !== 'split' || (a.d > 0 && a.c > 0)) && (t !== 'ded' || (a.i === 0 && a.d === b.al)); if (!ok) bad.push(JSON.stringify(b)); } return bad; });
   check('15,000 random bills add up to the charge', !m.length, m[0]);
   await play(p, 'code'); await tap(p, 'chk'); check('empty claim is not graded', /Not ready yet/.test(await txt(p))); for (let i = 0; i < 3; i++) await code(p); check('coding: perfect round', /12 of 12/.test(await txt(p)));
