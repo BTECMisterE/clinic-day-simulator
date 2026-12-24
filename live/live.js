@@ -160,11 +160,33 @@
         var rows = qs.docs.map(function (d) { return Object.assign({ code: d.id }, d.data()); }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
         var l = $('tList'); if (!l) return;
         l.innerHTML = rows.length ? '<ul class="clist">' + rows.map(function (c) {
-          return '<li><button type="button" class="quiet" data-go="' + esc(c.code) + '">Open ' + esc(c.code) + '</button> <span class="small">started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + (c.open === false ? ' · closed to new students' : '') + '</span></li>';
+          return '<li><button type="button" class="quiet" data-go="' + esc(c.code) + '">Open ' + esc(c.code) + '</button> <button type="button" class="link small" data-del="' + esc(c.code) + '">Delete</button> <span class="small">started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + (c.open === false ? ' · closed to new students' : '') + '</span></li>';
         }).join('') + '</ul>' : '<p class="small">No clinics yet.</p>';
         l.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { teacherStart(b.getAttribute('data-go')); }); });
+        l.querySelectorAll('[data-del]').forEach(function (b) { b.addEventListener('click', function () {
+          var code = b.getAttribute('data-del'), li = b.parentElement;
+          li.insertAdjacentHTML('beforeend', '<div class="delask">Delete clinic ' + esc(code) + ' and all its charts and scores? This cannot be undone. <button type="button" class="yes">Yes, delete</button> <button type="button" class="quiet no">Cancel</button></div>');
+          b.disabled = true;
+          li.querySelector('.no').addEventListener('click', function () { li.querySelector('.delask').remove(); b.disabled = false; });
+          li.querySelector('.yes').addEventListener('click', function () {
+            li.querySelector('.delask').textContent = 'Deleting...';
+            deleteClinic(code).then(function () { setMsg('Clinic ' + code + ' deleted.'); loadTeacherArea(); }, function (e) { setMsg('Could not delete ' + code + ': ' + errText(e), 1); loadTeacherArea(); });
+          });
+        }); });
       }, function (e) { var l = $('tList'); if (l) l.innerHTML = '<p class="msg bad">Could not load your clinics: ' + esc(errText(e)) + '</p>'; });
     });
+  }
+  // Deletes a clinic's charts, members and patient characters, then the clinic itself.
+  function deleteClinic(code) {
+    var ref = clinicRef(code);
+    var wipe = function (name) {
+      return ref.collection(name).get().then(function (qs) {
+        var docs = qs.docs, chunks = [];
+        for (var i = 0; i < docs.length; i += 400) chunks.push(docs.slice(i, i + 400));
+        return chunks.reduce(function (p, ch) { return p.then(function () { var b = db.batch(); ch.forEach(function (d) { b.delete(d.ref); }); return b.commit(); }); }, Promise.resolve());
+      });
+    };
+    return wipe('visits').then(function () { return wipe('personas'); }).then(function () { return wipe('members'); }).then(function () { return ref.delete(); });
   }
   function ensureTeacher() {
     if (!gUser()) { setMsg('Sign in with Google first.', 1); return Promise.resolve(false); }
