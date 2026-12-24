@@ -1,6 +1,6 @@
 // Plays the hands-on parts of the exam room in a real browser. Run: npm i playwright, then node realism.test.js
-// Set SHOTS=/some/folder to save screenshots.
-const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS;
+// Name a part to run it alone: node realism.test.js vitals (or people). Set SHOTS=/some/folder to save screenshots.
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), SHOTS = process.env.SHOTS, part = n => !process.argv[2] || process.argv[2] === n;
 let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL ') + n + (ok || x === undefined ? '' : ' | ' + x)); if (!ok) fails++; };
 const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
@@ -13,7 +13,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
   const pumpTo = async (p, n) => { for (let i = 0; i < 30 && await needle(p) < n - 6; i++) { await p.click('[data-vt=sq]'); await p.clock.runFor(300); } };
   const row = (R, re) => (R.find(x => re.test(x.s)) || {}).ok;
 
-  { // Blood pressure by hand, done right on the first arm and wrong on the second.
+  if (part('vitals')) { // Blood pressure by hand, done right on the first arm and wrong on the second.
     const p = await open({ clock: 1 }); await begin(p, 'bp'); let v = (await cur(p)).t.v;
     await p.click('[data-vt="bf:thumb"]'); await pumpTo(p, v.sys + 8); await p.clock.runFor(500); check('the wrist pulse stops above the top number', /pulse is gone/.test(await txt(p, '#vtb')), await txt(p, '#vtb'));
     await valve(p, 100); await p.clock.runFor(15000); check('the cuff empties', /rest the arm/.test(await txt(p, '#bcnt')), await txt(p, '#bcnt'));
@@ -26,7 +26,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     check('a misplaced stethoscope hears nothing', /heard no beats/.test(await txt(p, '#bcnt')), await txt(p, '#bcnt')); await p.click('#fin'); R = (await cur(p)).res[1];
     check('the misplaced stethoscope, missing rest and fast valve are marked', row(R, /^Placed/) === false && row(R, /^Rested/) === false && row(R, /^Let the air/) === false); await p.context().close(); }
 
-  { // Pulse and breathing against the watch.
+  if (part('vitals')) { // Pulse and breathing against the watch.
     const p = await open({ clock: 1 }); await begin(p, 'visit'); await p.click('#fin'); await p.click('#nx'); await p.click('#fin'); await p.click('#nx'); const t = (await cur(p)).t; check('second skill is rooming', t.k === 'room');
     await p.click('[data-vt=p60]'); check('the watch needs fingers on the wrist', /Put your fingertips/.test(await txt(p, '#cnt'))); await p.click('[data-vt="pf:little"]'); await p.click('[data-vt=p60]'); check('no beat on the little-finger side', /do not feel a beat/.test(await txt(p, '#cnt')));
     await p.click('[data-vt="pf:thumb"]'); await shot(p, 'vitals-pulse', '.inst:has(#cnt)'); await p.evaluate(() => { window.hits = 0; new MutationObserver(m => m.forEach(x => { if (x.target.classList.contains('beat') && !/beat/.test(x.oldValue)) hits++; })).observe(document.querySelector('[data-vt="pf:thumb"]'), { attributes: true, attributeFilter: ['class'], attributeOldValue: true }); });
@@ -36,6 +36,20 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await shot(p, 'vitals-breathing', '.inst:has(#rcnt)'); await p.click('[data-vt=r60]'); await p.clock.runFor(60100); check('one minute shows the right number of breaths', Math.abs(await p.evaluate(() => rise) - t.v.resp) <= 1, await p.evaluate(() => rise) + ' of ' + t.v.resp);
     await p.click('#fin'); const R = (await cur(p)).res.at(-1); check('full-minute counts are marked done', row(R, /^Counted the pulse/) && row(R, /^Counted the breaths/)); await p.context().close(); }
 
-  { const m = await open({ viewport: { width: 360, height: 760 }, colorScheme: 'dark' }); await begin(m, 'bp'); await shot(m, 'vitals-bp-phone', '.inst'); check('no sideways scroll on a phone', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await m.context().close(); }
+  // Patients who react: play each kind of patient, first poorly, then well.
+  const room = async (kind, o) => { for (let i = 0; i < 40; i++) { const p = await open(o); await begin(p, 'visit'); for (let k = 0; k < 2; k++) { await p.click('#fin'); await p.click('#nx'); } if ((await cur(p)).t.per === kind) return p; await p.context().close(); } throw new Error('no ' + kind + ' patient'); };
+  const say = async (p, topics) => { for (const k of topics) { await p.click(`[data-w=t${k}]`); await p.click('[data-w=w0]'); if (await p.locator('[data-w=f0]').count()) await p.click('[data-w=f0]'); } };
+  const ALL = ['cc', 'hpi', 'prov', 'qual', 'rad', 'pain', 'time', 'med', 'al', 'safe'];
+  if (part('people')) for (const kind of ['anx', 'hoh', 'vague']) {
+    const p = await room(kind); await shot(p, 'people-' + kind); await p.click('[data-w=tmed]'); await shot(p, 'people-wording'); await p.click('[data-w=w0]');
+    check(kind + ': holds back until the student responds to them', /Not yet/.test(await txt(p, '#asks .fb')) && !(await cur(p)).t.said.includes('med'), await txt(p, '#asks .fb'));
+    await p.click('[data-w=a1]'); check(kind + ': a poor response explains why', /Not the best/.test(await txt(p, '#asks .fb'))); await p.click('[data-w=a0]'); check(kind + ': a good response opens them up', /Right/.test(await txt(p, '#asks .fb')) && !await p.locator('[data-w=a0]').count());
+    await p.click('[data-w=tal]'); await p.click('[data-w=w1]'); check(kind + ': a leading question gets less', /Not the best/.test(await txt(p, '#asks .fb')) && !(await cur(p)).t.said.includes('al')); await p.click('[data-w=back]');
+    if (kind === 'vague') { await p.click('[data-w=tcc]'); await p.click('[data-w=w0]'); await shot(p, 'people-followup'); await p.click('[data-w=f1]'); check('vague: moving on does not count as an answer', !(await cur(p)).t.said.includes('cc')); await p.reload(); check('vague: a reload keeps the question open', await p.isVisible('[data-w=f0]')); await p.click('[data-w=f0]'); }
+    await say(p, kind === 'vague' ? ALL.slice(1) : ALL); check(kind + ': every topic can be answered', (await cur(p)).t.said.length === 10); await p.click('[data-a=who]'); check(kind + ': name and date of birth', (await cur(p)).t.said.includes('who')); await p.click('#fin');
+    const R = (await cur(p)).res.at(-1); check(kind + ': scoring', row(R, /^Noticed/) === false && row(R, /^Worded/) === (kind !== 'vague') && row(R, /^Asked about/) === true && row(R, /^Confirmed name/) === true, JSON.stringify(R.slice(0, 6).map(x => [x.s.slice(0, 20), x.ok]))); await p.context().close(); }
+  if (part('people')) { const p = await room('anx', { viewport: { width: 360, height: 760 }, colorScheme: 'dark' }); await p.click('[data-w=a2]'); await shot(p, 'people-phone', '.talk'); check('phone: no sideways scroll in rooming', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await p.context().close(); }
+
+  if (part('vitals')) { const m = await open({ viewport: { width: 360, height: 760 }, colorScheme: 'dark' }); await begin(m, 'bp'); await shot(m, 'vitals-bp-phone', '.inst'); check('no sideways scroll on a phone', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await m.context().close(); }
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
