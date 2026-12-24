@@ -9,7 +9,8 @@ window.MENU = [
     { set: 'bp', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
     { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
     { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
-    { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' }
+    { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' },
+    { href: 'education/', name: 'Patient education', text: 'Teach home care, diets, referrals and self-exams, and check understanding.', icon: 'talk', did: 'Patient education: ' }
   ] },
   { group: 'Front desk and charting', items: [
     { set: 'all', name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
@@ -38,5 +39,6 @@ window.MENU_ICONS = {
   book: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14',
   cap: 'M2 9l10-5 10 5-10 5zM6 11v5c2 2 4 3 6 3s4-1 6-3v-5M22 9v6',
   ekg: 'M2 13h5l2-3 3 9 3-15 2 9h5',
-  card: 'M3 6h18v12H3zM3 10h18M6 15h5'
+  card: 'M3 6h18v12H3zM3 10h18M6 15h5',
+  talk: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5'
 };
