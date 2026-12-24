@@ -1,14 +1,169 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+
     // Each anonymous user reads and writes only their own records.
     match /students/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if signedIn() && me() == uid;
     }
     // Class summaries are readable only by the teacher account (custom claim set outside this repo).
     match /classes/{classId}/summary/{doc} {
-      allow read: if request.auth != null && request.auth.token.teacher == true;
+      allow read: if signedIn() && request.auth.token.teacher == true;
       allow write: if false;
+    }
+
+    // ---------- Live clinic ----------
+    // Nothing under config is readable or writable from the app.
+    match /config/{doc} {
+      allow read, write: if false;
+    }
+
+    // Teachers sign in with Google. A teacher is anyone whose Google email has a
+    // document in teacherEmails (document ID = the email, lower case).
+    // Ken adds the first one in the Firebase console; teachers can then add others from the app.
+    function myEmail() { return request.auth.token.email; }
+    function isTeacher() {
+      return signedIn() && request.auth.token.email_verified == true
+        && myEmail() is string
+        && exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower()));
+    }
+    // Students sign in with Google too. Only accounts from a school email domain
+    // (a document in schoolDomains whose ID is the domain, like cttech.org) can join a clinic.
+    function isStudent() {
+      return signedIn() && request.auth.token.email_verified == true
+        && myEmail() is string
+        && exists(/databases/$(database)/documents/schoolDomains/$(myEmail().lower().split('@')[1]));
+    }
+    match /schoolDomains/{d} {
+      allow read, write: if false;
+    }
+    match /teacherEmails/{email} {
+      allow get: if signedIn() && myEmail() is string && myEmail().lower() == email;
+      allow list: if isTeacher();
+      allow create: if isTeacher() && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]+$')
+        && request.resource.data.keys().hasOnly(['addedBy', 'at']);
+      allow update: if false;
+      allow delete: if isTeacher() && email != myEmail().lower();
+    }
+
+    match /clinics/{code} {
+      function clinic() { return get(/databases/$(database)/documents/clinics/$(code)).data; }
+      function ownsClinic() { return isTeacher() && clinic().teacherUid == me(); }
+      function memberPath() { return /databases/$(database)/documents/clinics/$(code)/members/$(me()); }
+      function isMember() { return signedIn() && exists(memberPath()); }
+      function myRole() { return get(memberPath()).data.role; }
+
+      allow read: if isMember() || ownsClinic();
+      // A teacher can list their own clinics to come back to them.
+      allow list: if isTeacher() && resource.data.teacherUid == me();
+      // Signed-in students and teachers can see which clinics are open to join.
+      allow list: if (isStudent() || isTeacher()) && resource.data.open == true;
+      // Lets a teacher check that a new code is free. Reveals nothing about real clinics.
+      allow get: if signedIn() && resource == null;
+      allow create: if isTeacher() && request.resource.data.teacherUid == me()
+        && code.matches('^[A-Z0-9]{4,8}$');
+      allow update, delete: if ownsClinic();
+
+      // Students join by writing their own member document.
+      match /members/{uid} {
+        allow read: if isMember() || ownsClinic();
+        // num is the student's name as shown on the board and in scores.
+        allow create, update: if (isStudent() || isTeacher()) && me() == uid
+          && exists(/databases/$(database)/documents/clinics/$(code))
+          && clinic().open == true
+          && request.resource.data.keys().hasOnly(['num', 'role', 'at', 'email'])
+          && request.resource.data.email == myEmail().lower()
+          && request.resource.data.num is string && request.resource.data.num.size() > 0 && request.resource.data.num.size() <= 40
+          && request.resource.data.role in ['frontdesk', 'rooming', 'orders', 'checkout', 'any', 'patient'];
+        allow delete: if (signedIn() && me() == uid) || ownsClinic();
+      }
+
+      // Patient characters that seniors play. Truth for scoring lives here until the teacher sends the patient in.
+      match /personas/{pid} {
+        function isPatient() { return isMember() && myRole() == 'patient'; }
+        function pchanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+        allow read: if ownsClinic()
+          || (isPatient() && (resource.data.claimedBy == null || resource.data.claimedBy == me()));
+        allow create: if ownsClinic()
+          || (isPatient() && request.resource.data.owner == me() && request.resource.data.claimedBy == me()
+              && request.resource.data.sent == false && request.resource.data.ready == false);
+        // Teacher can change anything (send, release).
+        allow update: if ownsClinic();
+        // A senior takes a free character.
+        allow update: if isPatient() && resource.data.claimedBy == null
+          && pchanged().hasOnly(['claimedBy', 'claimedNum'])
+          && request.resource.data.claimedBy == me()
+          && request.resource.data.claimedNum == get(memberPath()).data.num;
+        // The senior playing it says they are ready, or gives it back.
+        allow update: if isPatient() && resource.data.claimedBy == me() && resource.data.sent == false
+          && pchanged().hasOnly(['ready', 'claimedBy', 'claimedNum'])
+          && (request.resource.data.claimedBy == me()
+              || (request.resource.data.claimedBy == null && request.resource.data.claimedNum == null && request.resource.data.ready == false));
+        allow delete: if ownsClinic() || (isPatient() && resource.data.owner == me());
+      }
+
+      // One document per patient visit.
+      // stage: scheduled > arrived > roomed > orders > checkout > done
+      match /visits/{vid} {
+        // Which section each stage fills in, the stage that follows, and the student role that works it.
+        function sectionFor(stage) {
+          return {'scheduled': 'checkin', 'arrived': 'rooming', 'orders': 'orderwork', 'checkout': 'checkout'}[stage];
+        }
+        function nextOf(stage) {
+          return {'scheduled': 'arrived', 'arrived': 'roomed', 'orders': 'checkout', 'checkout': 'done'}[stage];
+        }
+        function roleFor(stage) {
+          return {'scheduled': 'frontdesk', 'arrived': 'rooming', 'orders': 'orders', 'checkout': 'checkout'}[stage];
+        }
+        // The provider stage ('roomed') is teacher only, so it is not in these maps.
+        function studentStage(stage) { return stage in ['scheduled', 'arrived', 'orders', 'checkout']; }
+        function roleOk(stage) { return myRole() == 'any' || myRole() == roleFor(stage); }
+        function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+        allow read: if isMember() || ownsClinic();
+        allow create, delete: if ownsClinic();
+
+        // The teacher can do anything: write the provider section, move a chart back, release a hold.
+        allow update: if ownsClinic();
+
+        // The senior playing this patient marks what the student asked them (used for scoring).
+        allow update: if isMember() && resource.data.actorUid == me()
+          && changed().hasOnly(['heard']);
+
+        // Take a waiting chart.
+        allow update: if isMember()
+          && studentStage(resource.data.stage) && roleOk(resource.data.stage)
+          && resource.data.heldBy == null
+          && changed().hasOnly(['heldBy', 'heldNum'])
+          && request.resource.data.heldBy == me()
+          && request.resource.data.heldNum == get(memberPath()).data.num;
+
+        // Give a chart back without finishing.
+        allow update: if isMember()
+          && resource.data.heldBy == me()
+          && changed().hasOnly(['heldBy', 'heldNum'])
+          && request.resource.data.heldBy == null
+          && request.resource.data.heldNum == null;
+
+        // Save work on this stage's section while holding the chart.
+        allow update: if isMember()
+          && studentStage(resource.data.stage)
+          && resource.data.heldBy == me()
+          && changed().hasOnly([sectionFor(resource.data.stage), 'updatedAt'])
+          && request.resource.data[sectionFor(resource.data.stage)].by == me();
+
+        // Hand the chart on to the next stage. Forward one stage only.
+        allow update: if isMember()
+          && studentStage(resource.data.stage)
+          && resource.data.heldBy == me()
+          && changed().hasOnly([sectionFor(resource.data.stage), 'stage', 'stageAt', 'heldBy', 'heldNum', 'updatedAt'])
+          && request.resource.data.stage == nextOf(resource.data.stage)
+          && request.resource.data.heldBy == null
+          && request.resource.data.heldNum == null
+          && request.resource.data[sectionFor(resource.data.stage)].by == me();
+      }
     }
   }
 }

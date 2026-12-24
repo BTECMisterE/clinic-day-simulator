@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+// Always use the newest version: if this page or its scripts changed on the server, refresh the cached copies and reload once.
+(function(){if(!window.fetch||!window.Promise)return;var K='freshAt',now=Date.now();try{if(now-(+sessionStorage.getItem(K)||0)<60000)return}catch(e){}
+function urls(){var u=[location.href.split('#')[0]];[].forEach.call(document.querySelectorAll('script[src]'),function(s){if(s.src.indexOf(location.origin)===0)u.push(s.src)});return u}
+function txt(u,m){return fetch(u,{cache:m}).then(function(r){return r.ok?r.text():null})}
+addEventListener('load',function(){var u=urls();Promise.all(u.map(function(x){return Promise.all([txt(x,'force-cache'),txt(x,'no-store')])})).then(function(p){
+if(!p.some(function(a){return a[0]!==null&&a[1]!==null&&a[0]!==a[1]}))return;try{sessionStorage.setItem(K,String(now))}catch(e){}
+return Promise.all(u.map(function(x){return fetch(x,{cache:'reload'})})).then(function(){location.reload()})}).catch(function(){})})})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>How the live clinic works · Clinic Day Simulator</title>
+<style>
+:root{--bg:#fff;--ink:#17171a;--soft:#ececee;--line:#b9b9be;--red:#a3161d}
+@media (prefers-color-scheme:dark){:root{--bg:#161618;--ink:#f1f0ee;--soft:#26262a;--line:#55555c}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 60px}a{color:inherit}
+h1{font-size:clamp(26px,4vw,38px);margin:4px 0 8px}h2{font-size:22px;border-top:3px solid var(--red);padding-top:14px;margin:30px 0 6px}h3{font-size:16px;margin:14px 0 4px}
+.lead{margin:0 0 10px}.small{font-size:14px}li{margin:3px 0}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}.jump a{border:2px solid var(--line);border-radius:999px;padding:4px 12px;text-decoration:none;font-weight:600;font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;counter-reset:s}.flow li{flex:1 1 140px;background:var(--soft);border-radius:8px;padding:8px 10px;font-weight:700;counter-increment:s}
+.flow li::before{content:counter(s) ". ";color:var(--red)}.flow span{display:block;font-weight:400;font-size:13px}
+.tip{background:var(--soft);border-left:4px solid var(--red);padding:8px 12px;border-radius:4px}
+@media print{.jump{display:none}h2{break-after:avoid}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<p class="small"><a href="./">Back to the live clinic</a></p>
+<h1>How the live clinic works</h1>
+<p class="lead">The whole class runs one clinic together. Each patient's chart moves through five stations, and every screen updates as it moves. Jump to your job:</p>
+<nav class="jump"><a href="#teacher">Teacher</a><a href="#join">Joining</a><a href="#frontdesk">Front desk</a><a href="#rooming">Rooming</a><a href="#provider">Dr. Patel</a><a href="#orders">Orders</a><a href="#checkout">Checkout</a><a href="#actors">Patient actors</a><a href="#help">Problems</a></nav>
+
+<ol class="flow"><li>Front desk<span>check in</span></li><li>Waiting room<span>rooming MA takes vitals</span></li><li>Dr. Patel<span>teacher assesses and orders</span></li><li>Orders<span>clinical MA does tests</span></li><li>Checkout<span>codes, bills, books follow-up</span></li></ol>
+
+<section id="teacher"><h2>Teacher</h2>
+<h3>Sign in</h3>
+<ol><li>Open the live clinic and click <b>Sign in with Google</b>. Use your school Google account.</li>
+<li>The Teacher box only appears for accounts on the teacher list. If you don't see it, ask a teacher who already uses the live clinic to add you.</li>
+<li>Your browser stays signed in. On another computer, sign in again and your clinics are still there.</li></ol>
+<h3>Start or reopen a clinic</h3>
+<ol><li>Click <b>Start a new clinic</b>. Students see it in their list of open clinics, under your name and its 4-character code.</li>
+<li>To go back to earlier work, pick it under <b>Your clinics</b> and click <b>Open</b>. From inside a clinic, <b>All my clinics</b> takes you back to the list.</li>
+<li>To remove an old clinic, click <b>Delete</b> next to it and confirm. This deletes its charts and scores for good.</li>
+<li>To add a colleague, open <b>Add another teacher</b>, type their Google email and click <b>Add teacher</b>.</li></ol>
+<h3>During class</h3>
+<ul><li><b>Send next patient</b> puts a chart at the front desk. Ready patient actors go first. <b>Auto arrival</b> sends one every few minutes while your page stays open.</li>
+<li><b>Create a patient character</b> writes your own patient for a senior to play.</li>
+<li><b>Print paperwork</b> opens the forms for every patient.</li>
+<li><b>Student charts</b> sets how much support students get. <b>Step-by-step workflow</b> (the default) shows each station's steps in order and takes students to the right part of the chart. Switch to <b>Chart only, no workflow</b> once students know the steps. The change reaches every student right away, even mid-chart, and scoring stays the same.</li>
+<li><b>Stop new students joining</b> takes the clinic off the students' list once everyone is in. Close old clinics this way so students pick the right one.</li>
+<li>On the board you can view any chart or <b>Move back a stage</b> to let a student fix something.</li>
+<li><b>Class scores</b> shows each student's points and hints used, and downloads a spreadsheet.</li></ul>
+</section>
+
+<section id="join"><h2>Joining (students)</h2>
+<ol><li>Go to the Clinic Day Simulator and click <b>Live clinic</b> at the top.</li>
+<li>Click <b>Sign in with Google</b> and use your school Google account. Personal Gmail accounts can't join.</li>
+<li>Pick your job, then click <b>Join</b> next to your teacher's clinic. You can change jobs later from the menu at the top.</li></ol>
+<p>When a patient is ready for your job, they pop up at the top of the board. Click the button there (for example <b>Call to the front desk</b>) to open their chart.</p>
+<p>The chart has tabs, like a real office EHR: <b>Summary</b>, <b>Demographics</b>, <b>Insurance</b>, <b>Patient forms</b>, <b>Intake and vitals</b>, <b>Lab work</b>, and <b>Visit and billing</b>. The workflow on the left lists your station's steps in order. The box above the tabs tells you what to do for the step you are on, what to ask the patient, and their answer. The part of the chart to fill in is outlined in red. Click <b>Next</b>, or click any step in the list to jump to it. You can read every tab, but you can only fill in your own station's parts.</p>
+<p>The last step lists anything not done yet. Fix those, then send the chart to the next station. You get your score right away under <b>My scores</b>.</p>
+<p class="tip">Stuck? Click <b>Hint: what do I do next?</b>. It tells you the next step but never the answer. Hints are counted in your score.</p>
+</section>
+
+<section id="frontdesk"><h2>Front desk (check-in)</h2>
+<ol><li>Greet the patient. Ask for their full name and date of birth and check them against the chart.</li>
+<li>Look at the visit history on the Demographics tab and mark the patient new or returning. A new patient has had no visit with this office in the last 3 years.</li>
+<li>Returning patient: ask if their address, phone or insurance changed, and update the chart. New patient: only the name and date of birth are on file, so ask for everything else.</li>
+<li>Insurance tab: check the card, scan the photo ID and both sides of the card, and collect the copay.</li>
+<li>Patient forms tab: check the date the privacy notice was last signed. New patients, and anyone who signed more than a year ago, sign it today. Then have them sign the consent to treat.</li>
+<li>Mark the patient arrived to send them to the waiting room.</li></ol>
+</section>
+
+<section id="rooming"><h2>Rooming MA (vitals)</h2>
+<ol><li>Call the patient back and check two identifiers.</li>
+<li>Ask why they came in and write it in their own words.</li>
+<li>Ask about allergies (and the reaction), medicines and pain (0 to 10).</li>
+<li>Take temperature, pulse, respirations, blood pressure, oxygen, height and weight. Flag anything abnormal.</li>
+<li>Send the chart to Dr. Patel.</li></ol>
+</section>
+
+<section id="provider"><h2>Dr. Patel (teacher only)</h2>
+<p>Read the chart, talk to the patient, then choose the diagnosis, visit level, in-office orders, referral and follow-up. Write a short note and click <b>Sign and send</b>. <b>Use the suggested plan</b> fills in the planned answer if you are short on time. Checkout is scored against what you order.</p>
+<p>No time to see patients? On a chart, click <b>Auto-fill and send on</b>, or set <b>Dr. Patel</b> to <b>Auto-fill every chart</b> on your teacher bar. Each chart then gets its planned diagnosis, visit level, orders and follow-up and moves on by itself while your page is open. Role-play visits still need you.</p>
+</section>
+
+<section id="orders"><h2>Clinical MA (in-office orders)</h2>
+<ol><li>Read Dr. Patel's orders on the Lab work tab. It lists each test as Ordered, then Resulted once you record it.</li>
+<li>For each test or treatment, check the steps you did and record the result.</li>
+<li>Results come from the patient actor or the chart, not from a pop-up.</li>
+<li>Send the chart to checkout.</li></ol>
+</section>
+
+<section id="checkout"><h2>Checkout</h2>
+<ol><li>On the Visit and billing tab, read the yellow <b>From Dr. Patel</b> box: diagnosis code, visit level code, what was done in the office, follow-up and referral. The Lab work tab shows each test done today.</li>
+<li>Enter the diagnosis code, then check the visit level code and a CPT or HCPCS code for each test or supply.</li>
+<li>Book the follow-up Dr. Patel ordered and send any referral.</li>
+<li>On the Patient forms tab, print the education sheet, prescription and appointment card, and go over the after-visit summary with the patient.</li>
+<li>Mark the visit done.</li></ol>
+</section>
+
+<section id="actors"><h2>Patient actors (seniors)</h2>
+<ol><li>Join with job <b>Patient actor (seniors)</b>.</li>
+<li>Pick a character, or make your own, and read the card. Click <b>I am ready</b>.</li>
+<li>When the teacher sends you in, go to the front desk with your ID and insurance card.</li>
+<li>Your screen shows where you are. When a student asks or measures something, tap it and say the line shown. That is how they get credit.</li>
+<li>Do not tap anything they did not ask or do. Stay in character until checkout is done.</li></ol>
+</section>
+
+<section id="help"><h2>Problems</h2>
+<ul><li><b>No clinics in the list:</b> your teacher hasn't started one yet, or closed it. Click <b>Refresh the list</b>.</li>
+<li><b>"Not a school account":</b> sign out and sign in with your school Google account.</li>
+<li><b>No patient pops up:</b> no chart is waiting at your station, or someone else has it. Check your job at the top.</li>
+<li><b>Sign-in window does not open:</b> allow pop-ups for this site and try again.</li>
+<li><b>Old version showing:</b> press Ctrl+Shift+R once.</li></ul>
+</section>
+</main>
+</body>
+</html>
