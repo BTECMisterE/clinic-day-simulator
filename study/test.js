@@ -15,10 +15,10 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   const topicNo = (p, name) => p.evaluate(n => STUDY.topics.findIndex(t => t.name === n), name);
 
   await Promise.all([(async () => { // the question list
-    const p = await open(), r = await p.evaluate(() => { const T = STUDY.topics, q = T.flatMap(t => t.questions); return { n: q.length, ids: new Set(q.map(x => x[0])).size, text: new Set(q.map(x => x[1])).size, w: T.reduce((a, t) => a + t.weight, 0), am: new Set(T.map(t => t.amca)).size, bad: q.filter(x => x.length !== 5 || x[2].length !== 4 || new Set(x[2]).size !== 4 || !x[2][x[3]] || !x[4]).map(x => x[0]) }; });
-    check('300 complete questions, no repeats, weights add to 100', r.n === 300 && r.ids === 300 && r.text === 300 && r.w === 100 && r.am === 13 && !r.bad.length, JSON.stringify(r));
+    const p = await open(), r = await p.evaluate(() => { const T = STUDY.topics, q = T.flatMap(t => t.questions); return { n: q.length, ids: new Set(q.map(x => x[0])).size, text: new Set(q.map(x => x[1])).size, w: T.reduce((a, t) => a + t.weight, 0), am: new Set(T.map(t => t.amca)).size, bad: q.filter(x => (x.length !== 6 && x.length !== 7) || !STUDY.chapters[x[5] - 1] || (x[6] && !/^(H\d+|A\d[\d.]+)$/.test(x[6])) || x[2].length !== 4 || new Set(x[2]).size !== 4 || !x[2][x[3]] || !x[4]).map(x => x[0]) }; });
+    check('582 complete questions, no repeats, weights add to 100', r.n === 582 && r.ids === 582 && r.text === 582 && r.w === 100 && r.am === 14 && !r.bad.length, JSON.stringify(r));
     check('signed out: offers Google sign-in', await p.isVisible('[data-acct-do=in]')); await tap(p, 'topic', 0); await tap(p, 'quiz'); await pick(p, false); await p.reload();
-    check('signed out: progress lasts while the tab is open', /tried 1 of 300/.test(await txt(p))); check('signed out: nothing goes in the game record', await p.evaluate(() => !Object.keys(CDG._load().p).length));
+    check('signed out: progress lasts while the tab is open', /tried 1 of 582/.test(await txt(p))); check('signed out: nothing goes in the game record', await p.evaluate(() => !Object.keys(CDG._load().p).length));
   })(), (async () => { // quizzes
     const p = await open({}, true); await shot(p, 'home', true); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
     const i = await topicNo(p, 'Infection Control'); await tap(p, 'topic', i); await shot(p, 'topic'); await tap(p, 'quiz'); await pick(p, false); check('a wrong answer shows the right one and why', /Not quite. The answer is:/.test(await txt(p))); await shot(p, 'quiz-wrong');
@@ -26,15 +26,22 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
     const x1 = await xp(p), o = await out(p); check('topic quiz gives XP', x1 > 0); check('the round waits to be sent', o.length === 1 && o[0].what === 'CMAC study: Infection Control' && o[0].groups[0].ok === 8 && o[0].groups[0].p && o[0].missed.length === 2, JSON.stringify(o));
     await tap(p, 'quiz'); check('the next set uses new questions', await p.evaluate(() => { const q = document.querySelector('.ask').textContent, id = STUDY.topics.flatMap(t => t.questions).find(x => x[1] === q)[0]; return !CDG._load().p.s7.study.q[id]; }));
     await quiz(p); check('same kind again today gives no more step XP', await xp(p) - x1 <= 40 && Object.keys((await study(p)).q).length === 20);
-    await tap(p, 'topic'); await tap(p, 'home'); check('home counts tried and missed', /tried 20 of 300/.test(await txt(p)) && /2 questions to fix/.test(await txt(p)));
+    await tap(p, 'topic'); await tap(p, 'home'); check('home counts tried and missed', /tried 20 of 582/.test(await txt(p)) && /2 questions to fix/.test(await txt(p)));
     await tap(p, 'missed'); await quiz(p, 1); check('review keeps what is still wrong', /1 of 2/.test(await txt(p)) && await p.isVisible('[data-a=missed]')); await tap(p, 'missed'); await quiz(p); check('review ends when all are fixed', /1 of 1/.test(await txt(p)) && !await p.isVisible('[data-a=missed]'));
     await tap(p, 'home'); await tap(p, 'weak'); check('weak areas asks 20', /of 20/.test(await txt(p))); await tap(p, 'home');
-    await tap(p, 'topic', i); await tap(p, 'flash'); const q1 = await p.textContent('.flash strong'); await shot(p, 'flash'); await tap(p, 'flip'); check('a card turns over', await p.textContent('.flash strong') !== q1); await tap(p, 'flip'); check('and back', await p.textContent('.flash strong') === q1); await tap(p, 'fnext'); check('next card', /Card 2 of 30/.test(await txt(p)));
-    await p.reload(); check('progress is still there after a reload', /tried 20 of 300/.test(await txt(p)));
+    await tap(p, 'topic', i); await tap(p, 'flash'); const q1 = await p.textContent('.flash strong'); await shot(p, 'flash'); await tap(p, 'flip'); check('a card turns over', await p.textContent('.flash strong') !== q1); await tap(p, 'flip'); check('and back', await p.textContent('.flash strong') === q1); await tap(p, 'fnext'); check('next card', /Card 2 of 42/.test(await txt(p)));
+    await p.reload(); check('progress is still there after a reload', /tried 20 of 582/.test(await txt(p)));
+  })(), (async () => { // book chapters
+    const p = await open({}, true); check('all 26 book chapters are listed', await p.locator('.topic[data-v^=c]').count() === 26);
+    await tap(p, 'topic', 'c14'); await shot(p, 'chapter'); await tap(p, 'quiz'); await pick(p, false); check('a new question says where to check the answer', /Check it: (Medical Assisting: The Basics, page|AMCA CMAC Study Guide, section) \d/.test(await txt(p)) || await p.evaluate(() => { const q = document.querySelector('.ask').textContent; return !STUDY.topics.flatMap(t => t.questions).find(x => x[1] === q)[6]; })); await shot(p, 'chapter-wrong');
+    await tap(p, 'next'); await quiz(p); const o = await out(p), ids = Object.keys((await study(p)).q);
+    check('a chapter quiz asks only that chapter', ids.length === 10 && await p.evaluate(l => STUDY.topics.flatMap(t => t.questions).filter(q => l.includes(q[0])).every(q => q[5] === 14), ids));
+    check('a chapter round is saved by chapter and exam topic', o.length === 1 && /^CMAC study: Chapter 14, /.test(o[0].what), JSON.stringify(o)); await tap(p, 'topic', 'c14'); await tap(p, 'tmiss'); await quiz(p); check('missed questions can be reviewed by chapter', /1 of 1/.test(await txt(p)));
+    await tap(p, 'topic', 'c14'); await tap(p, 'flash'); check('chapter flashcards', /Card 1 of 13/.test(await txt(p)));
   })(), (async () => { // short exam: leave, come back, submit
     const p = await open({}, true); await tap(p, 'exam', 'short');
     const mixOf = async () => p.evaluate(() => { const x = JSON.parse(localStorage.getItem('clinicday1_exam')).s7; return STUDY.topics.map(t => x.ids.filter(i => t.questions.some(q => q[0] === i)).length); });
-    const m = await mixOf(); check('50 questions, weighted by topic', m.reduce((a, n) => a + n) === 50 && m[0] === 5 && m[2] >= 12 && Math.min(...m) >= 1, m); check('the clock runs', /4[23]:\d\d left/.test(await txt(p)));
+    const m = await mixOf(); check('50 questions, weighted by topic', m.reduce((a, n) => a + n) === 50 && m[0] === 5 && m[2] >= 12 && Math.min(...m.slice(0, 13)) >= 1 && m[13] === 0, m); check('the clock runs', /4[23]:\d\d left/.test(await txt(p)));
     await pick(p, true); check('no feedback during the exam', !/Right|Not quite/.test(await txt(p))); await shot(p, 'exam'); await tap(p, 'xnext'); await pick(p, true); const q2 = await p.textContent('.ask');
     await p.reload(); check('a reload keeps the exam', /unfinished exam/.test(await txt(p)) && /2 of 50 answered/.test(await txt(p))); await shot(p, 'home-open'); await tap(p, 'resume'); check('it opens at the same question with the answer kept', await p.textContent('.ask') === q2 && await p.locator('.opts [aria-pressed=true]').count() === 1);
     for (let i = 2; i < 45; i++) { await tap(p, 'xnext'); await pick(p, i < 40); } await tap(p, 'sheet'); check('answer check counts blanks', /5 questions not answered/.test(await txt(p))); await shot(p, 'sheet');

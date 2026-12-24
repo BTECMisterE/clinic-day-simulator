@@ -4,7 +4,10 @@
 (function () {
 'use strict';
 var app = document.getElementById('app'), T = window.STUDY.topics, Q = [], BY = {}, G = null, clock = null;
-T.forEach(function (t) { t.questions.forEach(function (q) { var o = { id: q[0], q: q[1], c: q[2], a: q[3], why: q[4], t: t }; Q.push(o); BY[o.id] = o; }); });
+T.forEach(function (t) { t.questions.forEach(function (q) { var o = { id: q[0], q: q[1], c: q[2], a: q[3], why: q[4], ch: q[5], src: q[6], t: t }; Q.push(o); BY[o.id] = o; }); });
+// A set is a list of questions to practice: a topic (its number in T) or a book chapter ('c' and its number).
+var CH = window.STUDY.chapters.map(function (n, i) { return { v: 'c' + (i + 1), name: 'Chapter ' + (i + 1) + ', ' + n, head: 'Medical Assisting: The Basics', list: Q.filter(function (q) { return q.ch === i + 1; }) }; });
+function set(v) { var t = T[v]; return t ? { v: v, name: t.name, head: t.domain, list: ofTopic(t), exam: t.weight } : CH[+v.slice(1) - 1]; }
 var DOMAINS = T.map(function (t) { return t.domain; }).filter(function (d, i, a) { return a.indexOf(d) === i; });
 // The real exam is 175 questions in 150 minutes. The short one runs at the same pace.
 var EXAMS = { short: { n: 'CMAC practice exam', len: 50, min: 43 }, full: { n: 'Full CMAC practice exam', len: 175, min: 150 } };
@@ -44,6 +47,8 @@ function btn(a, text, v, quiet) { return '<button type="button"' + (quiet ? ' cl
 function meter(p) { return '<span class="meter"><i style="width:' + p + '%"></i></span>'; }
 function opts(q, order, cls, off) { return '<div class="opts">' + order.map(function (c, i) { return '<button type="button" data-a="pick" data-v="' + c + '"' + (cls ? cls(c) : '') + (off ? ' disabled' : '') + '><b>' + 'ABCDE'[i] + '</b><span>' + esc(q.c[c]) + '</span></button>'; }).join('') + '</div>'; }
 function order(q) { return mix(q.c.map(function (x, i) { return i; })); }
+// Where to check the answer, for questions that have a source.
+function src(q) { return q.src ? ' Check it: ' + (q.src[0] === 'H' ? 'Medical Assisting: The Basics, page ' : 'AMCA CMAC Study Guide, section ') + q.src.slice(1) + '.' : ''; }
 function fb(ok, head, text) { return '<div class="fb ' + (ok ? 'y' : 'n') + '"><b>' + head + '</b>' + esc(text) + '</div>'; }
 function hud() { CDG.hud(who() ? { n: who() } : { demo: 1 }); }
 // Sends a finished round to the teacher page and adds XP: once a day for each kind, counted as 20 questions at most.
@@ -57,7 +62,7 @@ function reward(kind, name, R, secs) {
 // ---- start screen ----
 function home() {
   stop(); G = null; var s = saved(), x = openExam(), miss = missed(s, Q).length, tried = Q.filter(function (q) { return s.q[q.id]; }).length, m = mastery(s, Q);
-  draw('<div><h1 tabindex="-1" data-f>CMAC study</h1><p>' + Q.length + ' practice questions sorted by the topics on the AMCA Clinical Medical Assistant exam.</p></div><div data-acct></div>' +
+  draw('<div><h1 tabindex="-1" data-f>CMAC study</h1><p>' + Q.length + ' practice questions, sorted by the topics on the AMCA Clinical Medical Assistant exam and by the chapters in your book.</p></div><div data-acct></div>' +
     '<div class="box"><p><b>' + m + '% mastered.</b> You have tried ' + tried + ' of ' + Q.length + ' questions.</p>' + meter(m) + (who() ? '<p class="small">Your first finished round of each kind each day earns XP.</p>' : '') + '</div>' +
     (x ? '<div class="box"><h2>You have an unfinished exam</h2><p>' + EXAMS[x.kind].n + ': ' + x.ans.filter(function (a) { return a !== null; }).length + ' of ' + x.ids.length + ' answered' + (x.left === null ? '' : ', ' + Math.max(1, Math.round(x.left / 60)) + ' min left') + '. The clock is stopped.</p><div class="row">' + btn('resume', 'Continue exam') + btn('drop', 'Delete it', null, 1) + '</div></div>' : '') +
     '<div class="cards">' +
@@ -66,16 +71,18 @@ function home() {
     '<section class="card"><h2>Weak areas</h2><p>20 questions picked from what you missed, have not tried or get wrong most.</p>' + btn('weak', 'Practice weak areas') + '</section>' +
     '<section class="card"><h2>Missed questions</h2><p>' + (miss ? 'You have ' + plural(miss, 'question') + ' to fix. Get one right and it leaves this list.' : 'Nothing to fix right now.') + '</p>' + (miss ? btn('missed', 'Review missed questions') : '') + '</section></div>' +
     (x ? '' : '<label class="check"><input type="checkbox" id="nc"' + (read(local, NOCLOCK) ? ' checked' : '') + '> No clock on exams</label>') +
-    DOMAINS.map(function (d) { return '<section><h2>' + esc(d) + '</h2><div class="topics" style="margin-top:8px">' + T.map(function (t, i) { if (t.domain !== d) return ''; var l = ofTopic(t), p = mastery(s, l);
-      return '<button type="button" class="topic" data-a="topic" data-v="' + i + '"><span>' + esc(t.name) + '</span><span>' + p + '%</span><span class="small">' + l.length + ' questions, ' + t.weight + '% of the exam</span>' + meter(p) + '</button>'; }).join('') + '</div></section>'; }).join('') +
+    DOMAINS.map(function (d) { return '<section><h2>' + esc(d) + '</h2><div class="topics" style="margin-top:8px">' + T.map(function (t, i) { return t.domain === d ? tile(s, set(i)) : ''; }).join('') + '</div></section>'; }).join('') +
+    '<section><h2>By book chapter</h2><p class="small">Medical Assisting: The Basics (Hartman)</p><div class="topics" style="margin-top:8px">' + CH.map(function (c) { return tile(s, c); }).join('') + '</div></section>' +
     (s.ex.length ? '<section><h2>Past exams</h2><ul class="list">' + s.ex.slice().reverse().map(function (e) { return '<li><span>' + EXAMS[e[3]].n + ', ' + new Date(e[0]).toLocaleDateString([], { month: 'short', day: 'numeric' }) + '</span><b>' + pct(e[1], e[2]) + '% (' + e[1] + ' of ' + e[2] + ')</b></li>'; }).join('') + '</ul></section>' : '') +
     '<p class="small">These are independent study questions, not real exam questions. If one disagrees with your textbook or teacher, go with them.</p>');
   ACCT.paint(); hud();
 }
+function part(x) { return plural(x.list.length, 'question') + (x.exam ? ', ' + x.exam + '% of the exam' : x.exam === 0 ? ', not in practice exams' : ''); }
+function tile(s, x) { var p = mastery(s, x.list); return '<button type="button" class="topic" data-a="topic" data-v="' + x.v + '"><span>' + esc(x.name) + '</span><span>' + p + '%</span><span class="small">' + part(x) + '</span>' + meter(p) + '</button>'; }
 function topic(i) {
-  stop(); G = null; var t = T[i], l = ofTopic(t), s = saved(), m = mastery(s, l), miss = missed(s, l).length;
-  draw('<div class="top"><span>' + esc(t.domain) + '</span>' + btn('home', 'All topics', null, 1) + '</div><h1 tabindex="-1" data-f>' + esc(t.name) + '</h1>' +
-    '<div class="box"><p><b>' + m + '% mastered.</b> ' + l.length + ' questions, ' + t.weight + '% of the exam.</p>' + meter(m) + '</div>' +
+  stop(); G = null; var t = set(i), l = t.list, s = saved(), m = mastery(s, l), miss = missed(s, l).length;
+  draw('<div class="top"><span>' + esc(t.head) + '</span>' + btn('home', 'All topics', null, 1) + '</div><h1 tabindex="-1" data-f>' + esc(t.name) + '</h1>' +
+    '<div class="box"><p><b>' + m + '% mastered.</b> ' + part(t) + '.</p>' + meter(m) + '</div>' +
     '<div class="row">' + (l.length > 10 ? btn('quiz', '10-question quiz', i) : '') + btn('all', 'All ' + l.length + ' questions', i, l.length > 10) + btn('flash', 'Flashcards', i, 1) + (miss ? btn('tmiss', 'Review missed (' + miss + ')', i, 1) : '') + '</div>', 1);
 }
 
@@ -83,16 +90,16 @@ function topic(i) {
 function quiz(kind, name, list, again, back) { G = { k: kind, name: name, list: list.map(function (q) { return { q: q, o: order(q) }; }), i: 0, R: [], again: again, back: back, at: Date.now() }; ask(); }
 // The short quiz takes the least-practiced questions first, so repeats work through the whole topic.
 function topicQuiz(i, n) {
-  var s = saved(), l = mix(ofTopic(T[i])), tries = function (q) { var m = s.q[q.id]; return m ? m[0] + m[1] : 0; };
+  var s = saved(), l = mix(set(i).list), tries = function (q) { var m = s.q[q.id]; return m ? m[0] + m[1] : 0; };
   if (n) l = l.sort(function (a, b) { return tries(a) - tries(b); }).slice(0, n);
-  quiz('topic', 'CMAC study: ' + T[i].name, mix(l), [n ? 'quiz' : 'all', i], ['topic', i]);
+  quiz('topic', 'CMAC study: ' + set(i).name, mix(l), [n ? 'quiz' : 'all', i], ['topic', i]);
 }
 function weak() {
   var s = saved(), by = T.map(function (t) { return mastery(s, ofTopic(t)); });
   var l = Q.map(function (q) { var m = s.q[q.id], need = 100 - by[T.indexOf(q.t)] + Math.random() * 25; need += !m ? 80 : m[2] ? 200 : m[1] > m[0] ? 120 : m[1] ? 0 : -60; return { q: q, need: need }; });
   quiz('weak', 'CMAC study: Weak areas', mix(l.sort(function (a, b) { return b.need - a.need; }).slice(0, 20).map(function (x) { return x.q; })), ['weak'], ['home']);
 }
-function review(i) { var l = missed(saved(), i == null ? Q : ofTopic(T[i])); if (!l.length) return i == null ? home() : topic(i); quiz('missed', 'CMAC study: Missed questions', mix(l), i == null ? ['missed'] : ['tmiss', i], i == null ? ['home'] : ['topic', i]); }
+function review(i) { var l = missed(saved(), i == null ? Q : set(i).list); if (!l.length) return i == null ? home() : topic(i); quiz('missed', 'CMAC study: Missed questions', mix(l), i == null ? ['missed'] : ['tmiss', i], i == null ? ['home'] : ['topic', i]); }
 function ask() {
   var c = G.list[G.i];
   draw('<div class="top"><span>Question ' + (G.i + 1) + ' of ' + G.list.length + '</span><span>' + G.R.filter(function (r) { return r.ok; }).length + ' right</span>' + btn(G.back[0], 'Leave quiz', G.back[1], 1) + '</div>' + meter(pct(G.i, G.list.length)) +
@@ -102,23 +109,23 @@ function answer(v) {
   var c = G.list[G.i], q = c.q, ok = v === q.a, s = saved(); if (G.R.length > G.i) return;
   mark(s, q.id, ok); save(s); G.R.push({ s: q.q, ok: ok, a: q.t.amca, q: q });
   $('.opts').outerHTML = opts(q, c.o, function (x) { return x === q.a ? ' class="good"' : x === v ? ' class="bad"' : ''; }, 1);
-  $('#fb').innerHTML = fb(ok, ok ? 'Right' : 'Not quite. The answer is: ' + esc(q.c[q.a]), q.why);
+  $('#fb').innerHTML = fb(ok, ok ? 'Right' : 'Not quite. The answer is: ' + esc(q.c[q.a]), q.why + src(q));
   $('#nx').innerHTML = btn('next', G.i + 1 < G.list.length ? 'Next question' : 'See your score'); $('#nx button').focus();
 }
 function quizEnd() {
-  var g = G, ok = g.R.filter(function (r) { return r.ok; }).length, w = g.R.filter(function (r) { return !r.ok; }), p = pct(ok, g.R.length), more = g.k !== 'missed' || missed(saved(), g.back[0] === 'topic' ? ofTopic(T[g.back[1]]) : Q).length;
+  var g = G, ok = g.R.filter(function (r) { return r.ok; }).length, w = g.R.filter(function (r) { return !r.ok; }), p = pct(ok, g.R.length), more = g.k !== 'missed' || missed(saved(), g.back[0] === 'topic' ? set(g.back[1]).list : Q).length;
   G = null; reward(g.k, g.name, g.R, (Date.now() - g.at) / 1000);
   draw('<h1 tabindex="-1" data-f>' + esc(g.name.replace('CMAC study: ', '')) + '</h1><div><span class="big">' + ok + ' of ' + g.R.length + '</span><p>' + (p === 100 ? 'Every one right.' : p >= 80 ? 'Strong work. Look over the ones below.' : 'Read the notes below, then try again.') + '</p></div>' +
     '<div class="row">' + (more ? btn(g.again[0], g.k === 'missed' ? 'Review what is left' : g.again[0] === 'all' ? 'Go again' : 'New set', g.again[1]) : '') + btn(g.back[0], 'Back', g.back[1], 1) + '</div>' +
-    (w.length ? '<h2>Missed</h2><ul class="rev">' + w.map(function (r) { return '<li><b>' + esc(r.s) + '</b><p>Answer: ' + esc(r.q.c[r.q.a]) + '. ' + esc(r.q.why) + '</p></li>'; }).join('') + '</ul>' : ''), 1);
+    (w.length ? '<h2>Missed</h2><ul class="rev">' + w.map(function (r) { return '<li><b>' + esc(r.s) + '</b><p>Answer: ' + esc(r.q.c[r.q.a]) + '. ' + esc(r.q.why + src(r.q)) + '</p></li>'; }).join('') + '</ul>' : ''), 1);
 }
 
 // ---- flashcards ----
-function flash(i) { G = { k: 'flash', list: mix(ofTopic(T[i])), i: 0, t: i, back: false }; card(); }
+function flash(i) { G = { k: 'flash', list: mix(set(i).list), i: 0, t: i, back: false }; card(); }
 function card() {
   var q = G.list[G.i];
   draw('<div class="top"><span>Card ' + (G.i + 1) + ' of ' + G.list.length + '</span>' + btn('topic', 'Leave cards', G.t, 1) + '</div>' +
-    '<button type="button" class="flash" data-a="flip" data-f>' + (G.back ? '<strong>' + esc(q.c[q.a]) + '</strong><span>' + esc(q.why) + '</span><span class="small">Tap to see the question</span>' : '<strong>' + esc(q.q) + '</strong>' +
+    '<button type="button" class="flash" data-a="flip" data-f>' + (G.back ? '<strong>' + esc(q.c[q.a]) + '</strong><span>' + esc(q.why + src(q)) + '</span><span class="small">Tap to see the question</span>' : '<strong>' + esc(q.q) + '</strong>' +
       // Some questions make no sense without their choices.
       (/^(which|an example)\b|which (equivalent|test)/i.test(q.q) ? '<span>' + q.c.map(esc).join('<br>') + '</span>' : '') + '<span class="small">Tap to see the answer</span>') + '</button>' +
     '<div class="row">' + (G.i ? btn('prev', 'Previous', null, 1) : '') + (G.i + 1 < G.list.length ? btn('fnext', 'Next card') : btn('flash', 'Shuffle and start again', G.t)) + '</div>', 1);
@@ -164,8 +171,8 @@ function submit(late) {
   var line = function (n, l) { var a = l.filter(function (r) { return r.ok; }).length; return l.length ? '<li><span>' + esc(n) + '</span><b>' + pct(a, l.length) + '% (' + a + ' of ' + l.length + ')</b></li>' : ''; };
   draw('<h1 tabindex="-1" data-f>' + name + '</h1><div><span class="big">' + pct(ok, R.length) + '%</span><p>' + (late ? 'Time ran out. ' : '') + ok + ' of ' + R.length + ' right in ' + Math.max(1, Math.round(x.used / 60)) + ' min.</p></div>' +
     '<div class="row">' + btn('weak', 'Practice weak areas') + btn('home', 'Back to CMAC study', null, 1) + '</div>' +
-    '<h2>By topic</h2>' + DOMAINS.map(function (d) { var ts = T.filter(function (t) { return t.domain === d; }), of = function (t) { return R.filter(function (r) { return r.q.t === t; }); }; return '<section>' + (ts.length > 1 ? '<h3>' + esc(d) + '</h3>' : '') + '<ul class="list">' + ts.map(function (t) { return line(t.name, of(t)); }).join('') + '</ul></section>'; }).join('') +
-    '<h2>Every question</h2><ul class="rev">' + R.map(function (r, i) { return '<li><b>' + (i + 1) + '. ' + esc(r.s) + '</b>' + fb(r.ok, r.ok ? 'Right: ' + esc(r.q.c[r.q.a]) : (r.v === null ? 'Not answered' : 'You chose: ' + esc(r.q.c[r.v])) + '<br>Answer: ' + esc(r.q.c[r.q.a]), r.q.why) + '</li>'; }).join('') + '</ul>', 1);
+    '<h2>By topic</h2>' + DOMAINS.map(function (d) { var ts = T.filter(function (t) { return t.domain === d && t.weight; }), of = function (t) { return R.filter(function (r) { return r.q.t === t; }); }; return !ts.length ? '' : '<section>' + (ts.length > 1 ? '<h3>' + esc(d) + '</h3>' : '') + '<ul class="list">' + ts.map(function (t) { return line(t.name, of(t)); }).join('') + '</ul></section>'; }).join('') +
+    '<h2>Every question</h2><ul class="rev">' + R.map(function (r, i) { return '<li><b>' + (i + 1) + '. ' + esc(r.s) + '</b>' + fb(r.ok, r.ok ? 'Right: ' + esc(r.q.c[r.q.a]) : (r.v === null ? 'Not answered' : 'You chose: ' + esc(r.q.c[r.v])) + '<br>Answer: ' + esc(r.q.c[r.q.a]), r.q.why + src(r.q)) + '</li>'; }).join('') + '</ul>', 1);
 }
 
 // ---- clicks ----
