@@ -33,7 +33,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   const signIn = () => open({}, true);
   // Each part has its own browser profile, so they all run at once.
   await Promise.all([(async () => {
-  let p = await open(); check('signed out: offers Google sign-in', await p.isVisible('[data-acct-do=in]')); p = await signIn(); await shot(p, 'home'); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
+  let p = await open(); check('signed out: offers Google sign-in', await p.isVisible('[data-acct-do=in]')); p = await signIn(); await shot(p, 'home'); check('shows who is signed in', /^AD/.test(await p.textContent('.bar .acctic')));
   await tap(p, 'play', 'match'); await shot(p, 'match'); await solveMatch(p); check('tube match: all right', /12 of 12/.test(await txt(p)), await txt(p)); const x1 = await xp(p); check('tube match gives XP', x1 > 0); check('the round waits to be sent', await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s7)[0].groups[0].ok === 12));
   await tap(p, 'play', 'match'); await solveMatch(p); check('same game again today gives no more XP', await xp(p) === x1);
   await tap(p, 'play', 'match'); await p.waitForFunction(() => /Out of time/.test(document.body.textContent), null, { timeout: 14000 }); check('clock runs out', true);

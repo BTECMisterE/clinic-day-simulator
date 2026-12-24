@@ -11,7 +11,7 @@ Anyone with a Google account can sign in on the start page. Live clinics also ne
 
 ### Who can see it
 - A student reads and writes only their own record. Any Google account with a verified email can save. `board.html` shows accounts from a `schoolDomains` domain first and keeps all others in a separate group.
-- Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there. After signing in, these accounts also see a "Student progress (teachers)" button in the sign-in box.
+- Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there. After signing in, these accounts also see a "Student progress (teachers)" button in the side bar of the start page.
 - XP and scores are worked out in the student's browser, so a determined student could fake them. Treat them as practice records, not test grades.
 
 ### Strengths by AMCA category (progress.js, my.html, board.html)
@@ -22,7 +22,7 @@ Anyone with a Google account can sign in on the start page. Live clinics also ne
 - The score covers about the latest 30 answers done without hints. Strong is 80% or better, needs work is under 60%, and fewer than 5 answers gives no level.
 
 ### Adding a module
-Load `game/game.js`, `firebase/config.js` and `account.js` in that order. Put `<div data-acct></div>` where the sign-in box should go (call `ACCT.paint()` after drawing it). Use `ACCT.id()` as the player for `CDG` calls, and call `ACCT.round('Module: game', R)` when a round ends. Give each item in R an AMCA category id in `a`, or list the module in `MODULE` in `progress.js` if all of it belongs to one category. `phlebotomy/drill.js` is an example.
+Load `game/game.js`, `firebase/config.js` and `account.js` in that order. The page needs a `.bar` at the top: a signed-in person's initials icon goes there, with their name and Sign out in a pop-up. Put `<div data-acct></div>` where the sign-in box should go (call `ACCT.paint()` after drawing it). Use `ACCT.id()` as the player for `CDG` calls, and call `ACCT.round('Module: game', R)` when a round ends. Give each item in R an AMCA category id in `a`, or list the module in `MODULE` in `progress.js` if all of it belongs to one category. `phlebotomy/drill.js` is an example.
 
 ## Live clinic (live/)
 The live clinic lets the whole class run one clinic together. The teacher opens it and gets a 6-character code, students sign in with Google and type the code to join, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.

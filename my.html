@@ -18,7 +18,7 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 </style>
 </head>
 <body>
-<div class="bar">Clinic Day Simulator <a href="./">Practice menu</a></div>
+<div class="bar">Clinic Day Simulator <a href="./">Main Menu</a></div>
 <main>
 <h1>My strengths and progress</h1>
 <div data-acct="mine"></div>
@@ -44,7 +44,7 @@ function load(){
  }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'Could not open your progress. Tell your teacher.':'Could not load your progress. Check the internet and reload.')});
 }
 function draw(w){
- if(!w.length){msg('Nothing saved yet. Finish a task from the practice menu and it shows up here.');return}
+ if(!w.length){msg('Nothing saved yet. Finish a task from the Main Menu and it shows up here.');return}
  msg('');var st=PROG.cats(w),nx=PROG.next(st).slice(0,3),good=st.filter(function(r){return r.level==='strong'}).sort(function(a,b){return b.v-a.v}),up=st.filter(function(r){return r.dir==='up'}),fresh=st.filter(function(r){return r.level==='none'&&r.c.q&&r.c.go}).sort(function(a,b){return b.c.q-a.c.q}).slice(0,3);
  var li=function(l,f){return l.map(function(r){return'<li>'+f(r)+'</li>'}).join('')};
  $('out').innerHTML='<div class="cards"><section><h2>My strengths</h2>'+(good.length?'<ul>'+li(good,function(r){return'<b>'+esc(r.c.n)+'</b>: '+r.v+'%'})+'</ul>':'<p>No strong category yet. Reach 80% in one and it shows here.</p>')+'</section>'+

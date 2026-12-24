@@ -35,7 +35,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
       if (!right) throw Error('no right answer in ' + all.join(' | ')); if (o.bad && i !== 8) await click(p, 'fa', all.find(v => v !== right)); await click(p, 'fa', right); }
     return pt; };
   await Promise.all([(async () => {
-    const p = await open({}, true); await shot(p, 'home', true); check('shows who is signed in', /Signed in as Ana Diaz/.test(await txt(p)));
+    const p = await open({}, true); await shot(p, 'home', true); check('shows who is signed in', /^AD/.test(await p.textContent('.bar .acctic')));
     await tap(p, 'play', 'place'); await shot(p, 'place'); await chest(p); await shot(p, 'place-limbs'); for (const k of ['RA', 'LA', 'RL', 'LL']) await tap(p, 'spot', k); await shot(p, 'place-done'); await tap(p, 'pdone'); check('lead placement: 10 of 10', /10 of 10/.test(await txt(p)), await txt(p)); const x = await xp(p); check('lead placement gives XP', x > 0);
     await tap(p, 'play', 'place'); await tap(p, 'spot', 'V2'); await tap(p, 'nums'); await shot(p, 'place-wrong'); await tap(p, 'spot', 'V1'); await tap(p, 'spot', 'V2'); await tap(p, 'spot', 'V3'); check('V3 before V4 is explained', /place V4 first/.test(await txt(p))); await tap(p, 'spot', 'V4'); for (const k of ['V3', 'V5', 'V6']) await tap(p, 'spot', k); await tap(p, 'spot', 'LA'); check('switched arms are explained', /left and right are flipped/.test(await txt(p))); for (const k of ['RA', 'LA', 'RL', 'LL']) await tap(p, 'spot', k); await tap(p, 'pdone'); check('three slips cost three points', /7 of 10/.test(await txt(p)), await txt(p)); check('same activity again today gives no more XP', await xp(p) === x);
   })(), ...['waves', 'trace', 'rhythm', 'what'].map(async k => {
