@@ -18,6 +18,7 @@ Students sign in with their school Google account on the start page. After each 
 - Each graded step counts toward one category of the 2021 CMAC exam blueprint. The ids and names are in `progress.js`. Chapter questions carry their id as the last item of the question. Skills and tasks get theirs from `amca()` in `index.html`.
 - Id `0` is body systems and medical terms, which the blueprint does not list as a category.
 - `my.html` shows a student their own strengths. `board.html` shows teachers each student and the class.
+- `tracker.js` draws the bar for each category on the start page, with the same scores. It reads a copy on the device (`ACCT.recent()`), which is refreshed from Firestore after 12 hours or when `my.html` opens, to keep database reads low.
 - The score covers about the latest 30 answers done without hints. Strong is 80% or better, needs work is under 60%, and fewer than 5 answers gives no level.
 
 ### Adding a module
