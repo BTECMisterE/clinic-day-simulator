@@ -23,6 +23,11 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
   await p.click('#out'); check('save and exit offers the shift again', await p.isVisible('#rs')); await p.click('#rsno'); check('"not now" keeps the menu', await p.isVisible('#menu') && !await p.isVisible('#rs'));
   await as(null); await p.reload(); check('signed out: the sign-in button shows, no saved shift', await p.isVisible('[data-acct-do=in]') && !await p.isVisible('#rs')); await p.click('[data-set=bp]'); check('signed out: the form says nothing is saved', /not signed in/.test(await p.textContent('#who'))); await p.click('#mback');
   check('no student number is asked for', await p.locator('#num').count() === 0);
+  { // Every graded step of a visit, such as the patient position in rooming, reaches the saved progress.
+    const q = await open({ as: 's5' }); await q.click('[data-set=visit]'); await q.click('#f button:text("Start")');
+    for (let i = 0; i < 40 && !await q.isVisible('#vEnd'); i++) await q.click(await q.isVisible('#nx') ? '#nx' : '#fin');
+    const r = await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')), w = Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s5)[0], all = s.res.flat(); return { done: w.done, all: all.length, sent: w.groups.reduce((a, g) => a + g.n, 0), missed: w.missed.length === all.filter(x => !x.ok).length, pos: w.missed.some(m => /right position for this exam/.test(m)), room: all.filter(x => x.g === 'S28').length === (w.groups.find(g => g.l === 'Patient intake') || {}).n }; });
+    check('saved progress counts every step, patient position too', r.done && r.all === r.sent && r.missed && r.pos && r.room, JSON.stringify(r)); await q.context().close(); }
   await p.click('#tourB'); await p.waitForSelector('#tour:not([hidden])'); await p.click('#tx'); check('tour opens and closes to the menu', await p.isVisible('#menu'));
   const m = await open({ viewport: { width: 360, height: 760 }, colorScheme: 'dark' }); await shot(m, 'menu-phone', true); check('no sideways scroll on a phone', await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
