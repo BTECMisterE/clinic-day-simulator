@@ -8,6 +8,7 @@ window.MENU = [
     { set: 'vital', name: 'Vital signs', text: 'Take and chart 5 vital signs.', ch: 'Ch. 13', icon: 'heart' },
     { set: 'bp', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
     { href: 'phlebotomy/', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
+    { href: 'ekg/', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
     { set: 'pick', name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' }
   ] },
   { group: 'Front desk and charting', items: [
@@ -23,7 +24,7 @@ window.MENU = [
     { set: 'chap', name: 'Chapter questions', text: 'Questions from every chapter you have been taught.', icon: 'book' }
   ] }
 ];
-// Line icons on a 24 by 24 grid. The menu also has ekg and card ready for new modules.
+// Line icons on a 24 by 24 grid. The menu also has card ready for new modules.
 window.MENU_ICONS = {
   heart: 'M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
   gauge: 'M4 17a8 8 0 1 1 16 0M12 17l4-6M4 20h16',

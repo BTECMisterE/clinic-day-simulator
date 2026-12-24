@@ -27,6 +27,7 @@ var BADGES=[
  ['notes','Charting Champ','10 chart notes done right'],
  ['roll','On a Roll','Play 3 days in a row'],
  ['draw','Smooth Draw','A perfect full blood draw in the phlebotomy lab'],
+ ['trace','Clean Tracing','A perfect full 12-lead in the EKG lab'],
  ['claim','Clean Claim','A perfect round at the insurance desk']
 ];
 // Daily quests: [id, text, goal, bonus XP]. Each day picks 3, the same for the whole class.
