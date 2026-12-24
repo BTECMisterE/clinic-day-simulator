@@ -39,6 +39,14 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     const ask = await q.textContent('#pop p'); await q.click('#pop [data-po="0"]'); check('an answer shows its result in the pop-up', await q.isVisible('#pop') && await q.textContent('#pop p') !== ask);
     await q.click('#pop [data-po="ok"]'); check('Close puts the pop-up away and keeps the chart', !await q.isVisible('#pop') && await q.isVisible('#c_phone')); await c.close();
   }
+  { // The chart button in the exam room must not pass for a step card.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g/, r => r.abort()); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=pick]'); await q.check('#sk_4'); await q.fill('#num', '6'); await q.press('#num', 'Enter'); await q.goto(base + 'menu.js');
+    await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')); s.tasks[0].idv = s.tasks[0].took = true; localStorage.setItem('clinicday1', JSON.stringify(s)); });
+    await q.goto(base); const look = x => q.locator(x).first().evaluate(e => getComputedStyle(e).backgroundColor);
+    check('chart button looks different from a step', await look('#pane [data-go]') !== await look('#pane [data-st]')); if (SHOTS) for (const w of [1280, 390]) for (const m of ['light', 'dark']) { await q.setViewportSize({ width: w, height: 1000 }); await q.emulateMedia({ colorScheme: m }); await q.locator('#pane').screenshot({ path: path.join(SHOTS, 'steps-' + w + '-' + m + '.png') }); }
+    await q.click('#pane [data-go]'); await q.click('#tabs [data-t=exam]'); check('steps are still there after a look at the chart', await q.isVisible('#pane [data-st]')); await c.close();
+  }
   await p.goto(base + 'phlebotomy/'); check('modules get the student number', await p.inputValue('#pn') === '3');
   await newTab(); await p.goto(base); await p.click('#rsno'); check('"not me" keeps the menu and clears the number', await p.isVisible('#menu') && !await p.isVisible('#rs') && await p.evaluate(() => !sessionStorage.getItem('labNum')));
   await p.click('#tourB'); await p.waitForSelector('#tour:not([hidden])'); await p.click('#tx'); check('tour opens and closes to the menu', await p.isVisible('#menu'));
