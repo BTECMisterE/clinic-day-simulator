@@ -53,9 +53,19 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")'); const bad = [];
     for (let i = 0; i < 5; i++) for (const k of [0, 1]) { await q.evaluate(v => { const m = Math.random; Math.random = () => { Math.random = m; return v; }; }, (i + .5) / 5); await q.clock.fastForward(310000);
       await q.click(`#pop [data-po="${k}"]`); const t = await q.textContent('#pop .fb'); if (k ? !/Not the best choice.*Best choice: .*Why: ./.test(t) : !/Right.*Why: ./.test(t)) bad.push(i + '/' + k + ' ' + t);
-      if (SHOTS && i === 3) await q.locator('#pop').screenshot({ path: path.join(SHOTS, 'pop-' + k + '.png') }); await q.click('#pop [data-po="ok"]'); }
+      if (i === 1 && !(k ? /Best choice: Send the call to the receptionist/ : /Right.*You stay with your patient/).test(t)) bad.push('reschedule call goes to the receptionist ' + t); if (SHOTS && (i === 1 || i === 3)) await q.locator('#pop').screenshot({ path: path.join(SHOTS, 'pop-' + i + k + '.png') }); await q.click('#pop [data-po="ok"]'); }
     check('an answered family call is kept for the call note', !!(await cur(q)).ui.call);
     check('every pop-up gives feedback for both choices', !bad.length, bad.join(' | ')); await c.close();
+  }
+  { // A family member asks for lab results: on the list, the nurse or Dr. Patel gives them; not on the list, only a message.
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")');
+    for (const [list, want, not] of [['Maria Okafor, Jordan Adler, Lee Brooks, Sam Patel', /Right.*is on the list.*nurse or Dr\. Patel.*scope of practice/, /can share/], ['None added yet', /Right.*is not on the list.*only take a message/, /nurse/]]) {
+      await q.goto(base + 'menu.js'); await q.evaluate(l => { const s = JSON.parse(localStorage.getItem('clinicday1')); s.db.p.forEach(p => { p.h_auth = l; }); localStorage.setItem('clinicday1', JSON.stringify(s)); }, list); await q.goto(base);
+      await q.evaluate(() => { const m = Math.random; Math.random = () => { Math.random = m; return 0; }; }); await q.clock.fastForward(310000); await q.click('#pop [data-po="0"]');
+      const t = await q.textContent('#pop .fb'); check('lab results call, authorized list: ' + list.slice(0, 12), want.test(t) && !not.test(t), t); if (SHOTS) await q.locator('#pop').screenshot({ path: path.join(SHOTS, 'fam-' + list.slice(0, 4) + '.png') });
+    }
+    await c.close();
   }
   { // Chapter questions, scope of practice included: feedback at once, and the first answer is the one that counts.
     const c = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);

@@ -189,6 +189,12 @@ var DO = {
 app.addEventListener('click', function (e) { var b = e.target.closest('[data-a]'); if (!b || b.disabled) return; var v = b.dataset.v; DO[b.dataset.a](v == null ? undefined : isNaN(v) ? v : +v); });
 app.addEventListener('change', function (e) { if (e.target.id === 'nc') write(local, NOCLOCK, e.target.checked ? 1 : null); });
 // Signing in or out, or progress arriving from another computer, redraws the start screen but never interrupts a round.
+// The daily study plan links here as #amca=3.06, which opens a 10-question quiz on that category.
+function fromPlan() {
+  var m = location.hash.match(/^#amca=([\d.]+)$/); if (!m) return false;
+  var i = T.map(function (t) { return String(t.amca); }).indexOf(m[1]); if (i < 0) return false;
+  history.replaceState(null, '', location.pathname + location.search); topicQuiz(i, 10); return true;
+}
 ACCT.onChange(function () { if (!G && $('[data-acct]')) { var y = scrollY; home(); scrollTo(0, y); } });
-home();
+if (!fromPlan()) home();
 })();
