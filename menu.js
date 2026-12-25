@@ -12,6 +12,7 @@ window.MENU = [
     { href: 'ekg/', amca: '3.02', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
     { href: 'specimens/', name: 'Specimen testing lab', text: 'Urine dipstick, strep and flu swabs, finger-stick glucose and stool cards.', ch: 'Ch. 24', icon: 'cup', did: 'Specimens: ', amca: '3.03' },
     { href: 'medication/', name: 'Medication lab', text: 'Read the order, check the seven rights, do the dose math, pick the syringe and site, and chart it.', ch: 'Ch. 26', icon: 'pill', did: 'Medications: ', amca: '3.06' },
+    { href: 'respiratory/', name: 'Respiratory lab', text: 'Peak flow, spirometry, pulse oximetry, nebulizers and inhalers.', ch: 'Ch. 18', icon: 'lungs', did: 'Respiratory: ', amca: ['3.03', '3.04'] },
     { set: 'pick', amca: ['3.01', '3.05'], name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' },
     { href: 'education/', name: 'Patient education', text: 'Teach home care, diets, referrals and self-exams, and check understanding.', icon: 'talk', did: 'Patient education: ', amca: '4.03' }
   ] },
@@ -47,5 +48,6 @@ window.MENU_ICONS = {
   ekg: 'M2 13h5l2-3 3 9 3-15 2 9h5',
   card: 'M3 6h18v12H3zM3 10h18M6 15h5',
   talk: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5',
+  lungs: 'M12 3v8M12 9l-3 3M12 9l3 3M9 7c-4 1-6 7-6 12 3 1 5 0 6-2zM15 7c4 1 6 7 6 12-3 1-5 0-6-2z',
   pill: 'M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8zM12 8v8'
 };
