@@ -22,6 +22,7 @@ window.MENU = [
     { href: 'insurance/', amca: '4.04', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' }
   ] },
   { group: 'Whole visits', items: [
+    { href: 'scenarios/', name: 'Patient visits and supply room', text: '18 visits from the front desk to checkout. Take the supplies you need from 12 cabinets.', icon: 'cabinet', did: 'Scenarios: ', amca: ['3.05', '4.05', '3.04'] },
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
     { set: 'oops', name: 'When things go wrong', text: 'Three tasks with surprises: a phone call, a walk-in emergency and a blood draw that goes wrong.', icon: 'alert' },
     { set: 'day', name: 'Full clinic day', text: 'Front desk, exam room and chapter questions.', icon: 'clock' }
@@ -48,6 +49,7 @@ window.MENU_ICONS = {
   ekg: 'M2 13h5l2-3 3 9 3-15 2 9h5',
   card: 'M3 6h18v12H3zM3 10h18M6 15h5',
   talk: 'M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5',
+  cabinet: 'M4 3h16v18H4zM12 3v18M4 12h16M10 7v2M14 7v2M10 16v2M14 16v2',
   lungs: 'M12 3v8M12 9l-3 3M12 9l3 3M9 7c-4 1-6 7-6 12 3 1 5 0 6-2zM15 7c4 1 6 7 6 12-3 1-5 0-6-2z',
   pill: 'M8 8h8a4 4 0 0 1 0 8H8a4 4 0 0 1 0-8zM12 8v8'
 };
