@@ -19,7 +19,8 @@ window.MENU = [
   { group: 'Front desk and charting', items: [
     { set: 'all', amca: ['4.01', '4.02'], name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
     { set: 'free', name: 'Free charting', text: 'Open any made-up chart and practice. No tasks.', icon: 'chart' },
-    { href: 'insurance/', amca: '4.04', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' }
+    { href: 'insurance/', amca: '4.04', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' },
+    { href: 'office/', amca: ['4.02', '4.05'], name: 'Office skills', text: 'File charts, prepare a deposit, balance petty cash, order supplies, write reports and handle office safety.', ch: 'Ch. 2, 6 to 8, 10 and 11', icon: 'folder', did: 'Office skills: ' }
   ] },
   { group: 'Whole visits', items: [
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
@@ -33,6 +34,7 @@ window.MENU = [
 ];
 // Line icons on a 24 by 24 grid. The menu also has card ready for new modules.
 window.MENU_ICONS = {
+  folder: 'M3 6h6l2 2h10v11H3z',
   alert: 'M12 3l10 18H2zM12 10v5M12 18v.5',
   heart: 'M12 20S4 15 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 6-8 11-8 11z',
   gauge: 'M4 17a8 8 0 1 1 16 0M12 17l4-6M4 20h16',
