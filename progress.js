@@ -17,11 +17,11 @@ var CATS = [
   { id: '4.02', n: 'Medical records', q: 10, go: 'all', on: 'Front desk shift' },
   { id: '4.03', n: 'Care coordination and education', q: 5, go: 'education/', on: 'Patient education practice' },
   { id: '4.04', n: 'Billing and insurance', q: 11, go: 'insurance/', on: 'Insurance and billing desk' },
-  { id: '4.05', n: 'Office management and safety', q: 6, go: 'pick', on: 'Skills lab: emergencies and safety' },
+  { id: '4.05', n: 'Office management and safety', q: 6, go: 'office/', on: 'Office skills', and: [['./#go=pick', 'Skills lab: emergencies and safety']] },
   { id: '0', n: 'Body systems and medical terms', q: 0, go: 'chap', on: 'Chapter questions' }
 ];
 // A module that does not label its steps counts toward its own category.
-var MODULE = { 'Phlebotomy: ': '3.03', 'Specimens: ': '3.03', 'Respiratory: ': '3.03', 'EKG: ': '3.02', 'Medications: ': '3.06', 'Insurance: ': '4.04', 'Patient education: ': '4.03' };
+var MODULE = { 'Phlebotomy: ': '3.03', 'Specimens: ': '3.03', 'Respiratory: ': '3.03', 'EKG: ': '3.02', 'Medications: ': '3.06', 'Insurance: ': '4.04', 'Patient education: ': '4.03', 'Office skills: ': '4.05' };
 var MIN = 5, RECENT = 30, STRONG = 80, WEAK = 60;
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); };
 var day = function (t) { return t ? new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
