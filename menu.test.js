@@ -109,12 +109,12 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q.click('#pane [data-go]'); await q.click('#tabs [data-t=exam]'); check('steps are still there after a look at the chart', await q.isVisible('#pane [data-st]')); await c.close();
   }
   { // Every graded step counts toward one AMCA category, and every skill is saved under its own name.
-    const ids = require('fs').readFileSync(path.join(__dirname, 'progress.js'), 'utf8').match(/id: '[\d.]+'/g).map(x => x.slice(5, -1)), seen = {}, odd = [], names = new Set();
-    const runs = [['all'], ['visit'], ['bp'], ['day'], ...[0, 8, 16, 24].map(i => ['pick', i])]; await Promise.all(runs.map(async ([set, from]) => {
-      const q = await open({ as: 'c' + set + (from || 0) }); await q.click(`[data-set=${set}]`); if (set === 'pick') for (let i = from; i < from + 8; i++) await q.check('#sk_' + i); await q.click('#f button:text("Start")');
+    const ids = require('fs').readFileSync(path.join(__dirname, 'progress.js'), 'utf8').match(/id: '[\d.]+'/g).map(x => x.slice(5, -1)), seen = {}, odd = [], names = new Set(), SKN = await p.evaluate(() => document.querySelectorAll('#skp input[type=checkbox]').length);
+    const runs = [['all'], ['visit'], ['bp'], ['day'], ...[...Array(Math.ceil(SKN / 8)).keys()].map(i => ['pick', i * 8])]; await Promise.all(runs.map(async ([set, from]) => {
+      const q = await open({ as: 'c' + set + (from || 0) }); await q.click(`[data-set=${set}]`); if (set === 'pick') for (let i = from; i < Math.min(SKN, from + 8); i++) await q.check('#sk_' + i); await q.click('#f button:text("Start")');
       for (let i = 0; i < 60 && !await q.isVisible('#vEnd'); i++) await q.click(await q.isVisible('#nx') ? '#nx' : '#fin');
       for (const g of await q.evaluate(() => Object.values(Object.values(JSON.parse(localStorage.getItem('clinicday1_out')))[0])[0].groups)) { let n = 0; for (const k in g.a) { n += g.a[k][1]; seen[k] = 1; if (!ids.includes(k)) odd.push(g.l + ' ' + k); } if (n !== g.n) odd.push(g.l + ' ' + n + ' of ' + g.n); if (set === 'pick') names.add(g.l); } await q.context().close(); }));
-    check('every graded step has an AMCA category', !odd.length, odd.join(', ')); check('all 32 skills are saved under their own names', names.size === 32 && names.has('Venipuncture (blood draw)') && names.has('EKG lead placement'), [...names].join(', '));
+    check('every graded step has an AMCA category', !odd.length, odd.join(', ')); check('all ' + SKN + ' skills are saved under their own names', SKN === 97 && names.size === SKN && names.has('Venipuncture (blood draw)') && names.has('EKG lead placement'), [...names].join(', '));
     const all = await p.evaluate(() => fetch('index.html').then(r => r.text())), CQ = new Function(all.slice(all.indexOf('const CQ=['), all.indexOf('const CASES=')) + ';return CQ')(); check('every chapter question has an AMCA category', CQ.every(c => c[2].every(x => ids.includes(x[6]))));
     await p.goto(base + 'phlebotomy/'); await p.goto(base + '#go=vital'); check('a practice link opens its activity', await p.isVisible('#f') && await p.textContent('#pickh') === 'Vital signs'); await p.click('#mback'); }
   await p.click('#tourB'); await p.waitForSelector('#tour:not([hidden])'); await p.click('#tx'); check('tour opens and closes to the menu', await p.isVisible('#menu'));
