@@ -6,7 +6,7 @@
 'use strict';
 var DOC = 'Document the teaching';
 window.TEACH = {
-  home: { n: 'Home care', d: 'Teach wound, cast and sprain care from the provider’s order.', cases: [
+  home: { n: 'Home care', d: 'Teach wound, cast, sprain and ostomy care, and how to get ready for a colonoscopy.', cases: [
     { id: 'stitches', who: 'Luis Ortega, 34', order: ['Stitches in the left forearm', 'Keep dry for 24 hours, then wash gently with soap and water once a day', 'Clean bandage after washing', 'Return in 10 days to have stitches removed'], steps: [
       { s: 'Started by checking what the patient knows', q: 'How do you start?', o: [
         ['“Have you taken care of stitches before? What did the doctor tell you today?”', 'You learn what he already knows and what is wrong or missing before you teach.'],
@@ -88,6 +88,58 @@ window.TEACH = {
         ['Instructions taught, crutch use shown back, handout given, work question sent to the provider', 'Facts about what was taught and how you checked it.'],
         ['Instructions given, plus a note that Dana seems too busy at work and will probably not rest the ankle', 'That is a guess and an opinion, not a fact.'],
         ['Only the recheck date', 'It leaves out the teaching.']] }
+    ] },
+    { id: 'colonprep', who: 'Maureen Kelly, 52', order: ['Colonoscopy next Friday', 'Low-fiber diet for 3 days, then clear liquids the day before', 'Laxative drink the evening before, as written on the sheet', 'Stop blood thinner on the date written by Dr. Patel', 'Bring a driver'], steps: [
+      { s: 'Explained why the prep matters', q: 'How do you start?', o: [
+        ['“The doctor can only see well if your bowel is empty. That is what these steps do.”', 'People follow a hard prep better when they know the reason.'],
+        ['“This is a pretty unpleasant few days, but everybody gets through it, so just follow the sheet and try not to think about it.”', 'That worries the patient and gives no reason to follow the steps.'],
+        ['“Bowel evacuation optimizes mucosal visualization during the procedure.”', 'Medical words make instructions easy to get wrong.']] },
+      { s: 'Taught the low-fiber days', say: '“I usually have a big salad and a bran muffin for lunch.”', q: 'What do you say about the low-fiber days?', o: [
+        ['“Skip those for now. White bread, eggs and chicken are fine. No nuts, seeds or raw vegetables.”', 'Fiber, seeds and raw vegetables stay in the bowel and hide what the doctor needs to see.'],
+        ['“That sounds healthy, so keep eating that way right up until the day before, and then switch over to the clear liquids.”', 'Those foods are high in fiber, which is what the order limits.'],
+        ['“Just stop eating completely for three days.”', 'That is not the order, and it could be dangerous.']] },
+      { s: 'Taught clear liquids', say: '“Can I have cherry gelatin the day before?”', q: 'What do you say?', o: [
+        ['“Gelatin is fine, but not red. Apple juice, clear broth and black coffee are fine too.”', 'Red dye can look like blood in the bowel.'],
+        ['“Yes, any flavor of gelatin counts as a clear liquid, and so does tomato soup or coffee with a little cream in it.”', 'Red dye, milk and thick soups are not allowed.'],
+        ['“No, the only thing you can have is water.”', 'The order allows other clear liquids, which help the patient stay hydrated.']] },
+      { s: 'Sent a medicine question to the provider', say: '“I take a blood pressure pill every morning. Do I take it that day?”', q: 'What do you do?', o: [
+        ['Ask Dr. Patel now, and write the answer on the sheet', 'Which medicines to take, and when, is the provider’s decision.'],
+        ['Tell the patient to skip all of their medicines that morning, because the stomach has to be completely empty', 'Skipping some medicines can be harmful. The provider decides.'],
+        ['Tell the patient to take it with a full breakfast', 'The patient may not eat, and the timing is not yours to decide.']] },
+      { s: 'Checked the ride home', say: '“I’ll just drive myself. It’s only ten minutes.”', q: 'What do you say?', o: [
+        ['“You’ll have medicine that makes you sleepy. Who can drive you home?”', 'Patients are sedated and must not drive. Settle the ride before the day comes.'],
+        ['“Ten minutes should be all right, as long as you sit in the waiting room for a while first and feel awake.”', 'It is not safe to drive after sedation, even for a short trip.'],
+        ['“You can work that out with them on the day.”', 'Without a driver, the test may be canceled after all that prep.']] },
+      { s: DOC, q: 'What do you chart?', o: [
+        ['What you taught, the written sheet given, the teach-back, and the medicine question with Dr. Patel’s answer', 'The record shows what was taught and what was followed up.'],
+        ['“Prep explained. Patient seemed a little nervous about the whole thing but will probably do fine on the day.”', 'That is a guess, and it does not say what was taught.'],
+        ['Nothing until the colonoscopy is done', 'Chart teaching when it happens.']] }
+    ] },
+    { id: 'ostomy', who: 'Walter Reed, 66, with a new colostomy', order: ['New colostomy, healing well', 'Teach pouch care', 'Change the pouch every 3 to 4 days', 'Call for skin or stoma changes'], steps: [
+      { s: 'Listened first', say: '“I can’t even look at it. This is disgusting.”', q: 'What do you say?', o: [
+        ['“This is a big change, and many people feel that way. Shall we take it one step at a time?”', 'Respect and support come first. The patient learns better when they feel heard.'],
+        ['“Don’t say that. Lots of people have it much worse than you do, and you should be glad that the surgery worked.”', 'That brushes the feeling aside.'],
+        ['“You’ll get used to it.” Then start the lesson', 'The patient needs to be heard before they can learn.']] },
+      { s: 'Taught when to empty the pouch', q: 'When should the patient empty the pouch?', o: [
+        ['“When it is about one-third full, and as often as you need to.”', 'A heavy pouch can pull off the skin and leak.'],
+        ['“Wait until it is completely full, so that you do not waste supplies or have to deal with it more than once a day.”', 'A full pouch is heavy and can leak.'],
+        ['“Every 3 to 4 days.”', 'That is how often to change the pouch. It is emptied much more often.']] },
+      { s: 'Taught skin care', q: 'How should the patient clean around the stoma?', o: [
+        ['Peel the barrier off slowly, wash with warm water, pat dry and let it air-dry', 'Gentle care and dry skin prevent sores and help the new barrier stick.'],
+        ['Pull the barrier off quickly, scrub the skin with alcohol, and rub on lotion so that the skin stays soft', 'Alcohol and rubbing hurt the skin, and lotion keeps the barrier from sticking.'],
+        ['Leave the old barrier on and put a new one over it', 'Waste gets trapped against the skin.']] },
+      { s: 'Taught how to size the opening', q: 'The patient is cutting the opening in the new barrier. What do you teach?', o: [
+        ['Cut it to fit close around the stoma, with no bare skin showing', 'Skin that shows is burned by waste.'],
+        ['Cut it large, so there is plenty of room and nothing presses on the stoma while the patient moves around', 'A large opening leaves skin open to waste.'],
+        ['Cut it smaller than the stoma for a tight seal', 'Pressure can injure the stoma.']] },
+      { s: 'Used teach-back with a demonstration', q: 'How do you check that the patient can do it?', o: [
+        ['Ask the patient to change a pouch while you watch', 'Showing it is the best check for a hands-on skill.'],
+        ['Ask whether it all makes sense, and offer to go through the handout again if the patient has any questions', 'Most people say yes even when they are unsure.'],
+        ['Do it for the patient one more time', 'Watching you does not show what the patient can do.']] },
+      { s: 'Knew what to report', say: '“The skin around it is raw, and I’ve stopped going out.”', q: 'What do you do?', o: [
+        ['Tell Dr. Patel about the sore skin and how the patient is feeling', 'Physical and emotional problems both need the provider.'],
+        ['Suggest a cream from the drugstore, and tell the patient that the sadness should pass within a few weeks', 'Choosing a treatment is outside your role, and the feelings need attention.'],
+        ['Write it down for the next visit', 'Sore skin can get worse quickly. Report it today.']] }
     ] }
   ] },
   diet: { n: 'Diet teaching', d: 'Teach the eating plan the provider ordered and fit it to real life.', cases: [
@@ -168,6 +220,32 @@ window.TEACH = {
         ['“What will you add to breakfast tomorrow, and when would you call us?”', 'Two clear points, in her own words.'],
         ['“Did you hear all that?”', 'Hearing is not understanding.'],
         ['Skip teach-back with older patients so she doesn’t feel tested, and mail her a second copy of the handout', 'Said the right way, teach-back checks your teaching, not her.']] }
+    ] },
+    { id: 'label', who: 'Tina Alvarez, 29', order: ['Healthy adult visit', 'Teach how to read a food label', 'Teach brushing and flossing'], steps: [
+      { s: 'Read the serving size', say: '“This bag says 150 calories, so that’s what I ate.” The label says 3 servings per bag', q: 'What do you say?', o: [
+        ['“The label counts one serving. The whole bag is three, so that is 450 calories.”', 'Start with the serving size. Everything else on the label depends on it.'],
+        ['“Right, 150 calories is a good number for a snack, so that bag is a pretty healthy choice if you have it once a day.”', 'That is one serving. The whole bag is three times as much.'],
+        ['“Don’t look at calories. Only sugar matters.”', 'Calories, sodium, fat and sugar can all matter.']] },
+      { s: 'Compared two labels', q: 'Two soups are the same size. One has 890 mg of sodium and the other has 140 mg. The patient wants less salt. Which one fits?', o: [
+        ['The one with 140 mg', 'Sodium is the salt number on the label. Lower is less salt.'],
+        ['The one with 890 mg, because a higher number on the label means that it has more nutrition in it', 'More sodium means more salt.'],
+        ['Either one, since soup is mostly water', 'The label shows a large difference.']] },
+      { s: 'Chose the better daily habit', q: 'Which advice about drinks fits a healthy diet?', o: [
+        ['“Choose water in place of sugary drinks most of the time.”', 'It cuts sugar and calories.'],
+        ['“Fruit punch and sports drinks are good for you, because they have added vitamins and they keep you hydrated all day.”', 'They often have a lot of added sugar.'],
+        ['“Drink less of everything.”', 'The body needs plenty of water.']] },
+      { s: 'Taught brushing and flossing', q: 'How often do you teach the patient to brush and floss?', o: [
+        ['Brush twice a day and floss at least once a day', 'This clears food and germs that cause tooth and gum disease.'],
+        ['Brush once a day, and floss only when something is stuck between the teeth or the gums feel sore', 'Twice a day for brushing and once for flossing is the advice.'],
+        ['Use mouthwash in place of brushing', 'Mouthwash is an extra. It does not remove what brushing and flossing do.']] },
+      { s: 'Used teach-back with a real label', q: 'How do you check?', o: [
+        ['Hand over a different label and ask the patient to find the serving size and sodium', 'Using a new label shows that the patient can do it alone.'],
+        ['Ask whether the patient has seen labels like this before, and whether they think that they could read one at the store', 'That tells you what the patient thinks, not what they can do.'],
+        ['Read the label out loud again', 'Hearing it again does not show understanding.']] },
+      { s: DOC, q: 'What do you chart?', o: [
+        ['Food labels and tooth care taught, handout given, and the patient read a label correctly', 'It says what was taught and how you know that it was understood.'],
+        ['That the patient eats too many snacks and should really know better at this age', 'That is an opinion.'],
+        ['“Diet discussed.”', 'It leaves out what was taught and whether it was understood.']] }
     ] }
   ] },
   refer: { n: 'Referrals', d: 'Get a patient to the next provider with the approval, records and directions.', cases: [
