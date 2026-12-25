@@ -102,12 +102,12 @@ addEventListener('online', sync);
 document.addEventListener('visibilitychange', function () { if (document.hidden && timer) { clearTimeout(timer); timer = null; sync(); } });
 
 // Saves one piece of work: a shift or one round of a module. Saving again with the same key updates it.
-// who: the student it belongs to. w: { at, what, mode: 'shift' or 'practice', done, secs, away, groups: [{ l: topic, ok, n, p: passed, a: { category: [right, asked] } }], missed: [text] }
+// who: the student it belongs to. w: { at, what, mode: 'shift' or 'practice', done, secs, away, groups: [{ l: topic, ok, n, p: passed, a: { category: [right, asked] }, m: [places in missed that belong to this topic] }], missed: [text] }
 function record(who, key, w) {
   if (!who || who !== id()) return;
   var o = read(OUT) || {}; (o[who] = o[who] || {})[key] = {
     at: w.at || Date.now(), what: String(w.what).slice(0, 120), mode: w.mode === 'practice' ? 'practice' : 'shift', done: !!w.done, secs: Math.round(w.secs || 0), away: w.away || 0,
-    groups: (w.groups || []).slice(0, 80).map(function (g) { var o = { l: String(g.l).slice(0, 160), ok: g.ok, n: g.n, p: !!g.p }; if (g.a) o.a = g.a; return o; }),
+    groups: (w.groups || []).slice(0, 80).map(function (g) { var o = { l: String(g.l).slice(0, 160), ok: g.ok, n: g.n, p: !!g.p }; if (g.a) o.a = g.a; if (g.m && g.m.length) o.m = g.m; return o; }),
     missed: (w.missed || []).slice(0, 100).map(function (m) { return String(m).slice(0, 300); })
   };
   write(OUT, o); see(o[who][key], key); soon();

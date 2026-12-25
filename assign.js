@@ -90,8 +90,10 @@ function row(x) {
   return '<li><span><b>' + esc(a.title) + '</b><small>Due ' + esc(day(a.due)) + ' &middot; ' + esc(x.c.name) + '</small></span>' + state +
     (go ? '<a href="' + HOME + esc(go) + '" data-go="' + esc(go) + '">' + (x.r ? 'Do it again' : 'Start') + '<span class="asvh"> ' + esc(a.title) + '</span></a>' : '') + '</li>';
 }
+// With one class already, joining another can replace it, which is how a student changes class.
 function join() {
-  return '<form class="asjoin"><label for="ascode">Class code from your teacher</label><input id="ascode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"><button>Join class</button></form>';
+  return '<form class="asjoin"><label for="ascode">' + (data.length ? 'Code for the other class' : 'Type the class code from your teacher') + '</label><input id="ascode" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+    (data.length === 1 ? '<button value="swap">Switch to this class</button><button class="quiet">Add as a second class</button>' : '<button>Join class</button>') + '</form>';
 }
 function draw() {
   var open = box.querySelector('details.asmore') && box.querySelector('details.asmore').open, typed = box.querySelector('#ascode'), keep = typed ? typed.value : '', focused = typed && typed === document.activeElement;
@@ -101,9 +103,11 @@ function draw() {
   var all = items(), week = Date.now() - 7 * 864e5, l = all.filter(function (x) { return !x.r || dueEnd(x.a) >= week; });
   var teacher = ACCT.teacher() ? '<a class="asteach" href="' + HOME + 'assignments.html">Class assignments (teachers)</a>' : '';
   var h = '';
-  if (data.length) h = '<h2>My assignments</h2>' + (l.length ? '<ul>' + l.map(row).join('') + '</ul>' : '<p>Nothing assigned right now.</p>');
+  if (data.length) h = '<p class="asin">' + (data.length > 1 ? 'My classes: ' : 'My class: ') + data.map(function (c) { return '<b>' + esc(c.name) + '</b>, ' + esc(c.teacher); }).join('; ') + '</p><h2>My assignments</h2>' + (l.length ? '<ul>' + l.map(row).join('') + '</ul>' : '<p>Nothing assigned right now.</p>');
   h += '<p class="asmsg" role="status">' + esc(note) + '</p>';
-  h += '<details class="asmore"' + (open ? ' open' : '') + '><summary>' + (data.length ? 'My classes' : 'Have a class code? Join your class') + '</summary>' +
+  // A student with no class sees the code box right away. Teachers, and students who have a class, open it when they need it.
+  if (!data.length && !ACCT.teacher()) h = '<h2>Which class are you in?</h2>' + join() + h;
+  else h += '<details class="asmore"' + (open ? ' open' : '') + '><summary>' + (data.length ? 'Change or leave my class' : 'Join a class with a code') + '</summary>' +
     data.map(function (c) { return '<p>' + esc(c.name) + ', ' + esc(c.teacher) + ' <button type="button" class="quiet" data-leave="' + esc(c.code) + '">Leave<span class="asvh"> ' + esc(c.name) + '</span></button></p>'; }).join('') + join() + '</details>';
   box.innerHTML = h + teacher;
   var i = box.querySelector('#ascode'); i.value = keep; if (focused) i.focus();
@@ -112,10 +116,11 @@ function draw() {
 function changed() { dispatchEvent(new Event('assignments')); }
 function say(m) { note = m; draw(); }
 
-function doJoin(code) {
+function doJoin(code, swap) {
   if (busy) return;
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
   if (code.length !== 6) { say('The class code is 6 letters and numbers.'); return; }
+  var old = swap && data.length === 1 && data[0].code !== code ? data[0].code : '';
   busy = true;
   var me = ACCT.id(), r = room(code), m = r.collection('members').doc(me);
   r.get().then(function (d) {
@@ -126,14 +131,14 @@ function doJoin(code) {
       return m.set({ name: ACCT.name(), email: ACCT.email(), at: Date.now() }).then(function () { return d; });
     });
   }).then(function (d) {
-    return mine().doc(code).set({ at: Date.now() }).then(function () { busy = false; note = 'You joined ' + d.data().name + '.'; var i = box.querySelector('#ascode'); if (i) i.value = ''; return load(); });
+    return mine().doc(code).set({ at: Date.now() }).then(function () { return old && drop(old).catch(function () {}); }).then(function () { busy = false; note = 'You joined ' + d.data().name + '.'; var i = box.querySelector('#ascode'); if (i) i.value = ''; return load(); });
   }).catch(function (e) { busy = false; say((e && e.say) || 'Could not join. Check the internet and try again.'); });
 }
+function drop(code) { return room(code).collection('members').doc(ACCT.id()).delete().then(function () { return mine().doc(code).delete(); }); }
 function leave(code) {
-  var me = ACCT.id();
-  room(code).collection('members').doc(me).delete().then(function () { return mine().doc(code).delete(); }).then(function () { note = 'You left the class.'; return load(); }, function () { say('Could not leave the class. Check the internet and try again.'); });
+  drop(code).then(function () { note = 'You left the class.'; return load(); }, function () { say('Could not leave the class. Check the internet and try again.'); });
 }
-box.addEventListener('submit', function (e) { e.preventDefault(); doJoin(box.querySelector('#ascode').value); });
+box.addEventListener('submit', function (e) { e.preventDefault(); doJoin(box.querySelector('#ascode').value, e.submitter && e.submitter.value === 'swap'); });
 box.addEventListener('click', function (e) {
   var b = e.target.closest('[data-leave]');
   if (b) { if (b.dataset.sure) leave(b.dataset.leave); else { b.dataset.sure = '1'; b.textContent = 'Tap again to leave'; } return; }
