@@ -13,7 +13,7 @@ window.MENU = [
     { href: 'specimens/', name: 'Specimen testing lab', text: 'Urine dipstick, strep and flu swabs, finger-stick glucose and stool cards.', ch: 'Ch. 24', icon: 'cup', did: 'Specimens: ', amca: '3.03' },
     { href: 'medication/', name: 'Medication lab', text: 'Read the order, check the seven rights, do the dose math, pick the syringe and site, and chart it.', ch: 'Ch. 26', icon: 'pill', did: 'Medications: ', amca: '3.06' },
     { href: 'respiratory/', name: 'Respiratory lab', text: 'Peak flow, spirometry, pulse oximetry, nebulizers and inhalers.', ch: 'Ch. 18', icon: 'lungs', did: 'Respiratory: ', amca: ['3.03', '3.04'] },
-    { set: 'pick', amca: ['3.01', '3.05'], name: 'Skills lab', text: 'Choose 1 to 8 skills from the full list.', icon: 'list' },
+    { set: 'pick', amca: ['3.01', '3.05', '4.05'], name: 'Skills lab', text: 'Choose 1 to 8 of 97 hands-on skills, from vital signs to wound care, medicines and emergencies.', icon: 'list' },
     { href: 'education/', name: 'Patient education', text: 'Teach home care, diets, referrals and self-exams, and check understanding.', icon: 'talk', did: 'Patient education: ', amca: '4.03' }
   ] },
   { group: 'Front desk and charting', items: [
