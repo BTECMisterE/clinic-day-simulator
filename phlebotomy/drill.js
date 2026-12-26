@@ -60,7 +60,7 @@ function art(k) {
   var s = function (ids) { return ids.map(function (id, i) { return '<g transform="translate(' + (i * 40) + ' 0)">' + tubeSvg(id).replace(/<\/?svg[^>]*>/g, '') + '</g>'; }).join(''); };
   if (k === 'match') return '<svg viewBox="0 0 204 120" aria-hidden="true">' + s(['blue', 'gold', 'green', 'lav', 'gray']) + '</svg>';
   if (k === 'rack') return '<svg viewBox="0 0 204 120" aria-hidden="true">' + s(['cult', 'blue', 'red']) + '<g fill="none" stroke="#8b9098" stroke-width="2" stroke-dasharray="6 5"><rect x="126" y="6" width="32" height="106" rx="6"/><rect x="166" y="6" width="32" height="106" rx="6"/></g></svg>';
-  if (k === 'draw') return '<svg viewBox="0 0 204 120" aria-hidden="true"><path d="M0 62h204v58H0z" fill="#dba884"/><path d="M0 92h204" stroke="#5a78b5" stroke-width="16"/>' + needle(96, 88, 24, 78) + '</svg>';
+  if (k === 'draw') return '<svg viewBox="0 0 204 120" aria-hidden="true"><path d="M0 62h204v58H0z" fill="#dba884"/><path d="M0 92h204" stroke="#5a78b5" stroke-width="16"/>' + needle(100, 90, 24, 46, true) + '</svg>';
   return '<svg viewBox="0 0 204 120" aria-hidden="true"><circle cx="102" cy="60" r="50" fill="#f2c94c" stroke="#17171a" stroke-width="3"/><path d="M102 30v36" stroke="#17171a" stroke-width="10" stroke-linecap="round"/><circle cx="102" cy="86" r="6" fill="#17171a"/></svg>';
 }
 function hud() { var n = who(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 }); }
@@ -184,7 +184,7 @@ var STEPS = { id: 'Two identifiers', arm: 'Safe arm', tubes: 'Right tubes for th
 function mark(k, why, unsafe) { if (!G.bad[k]) G.bad[k] = why; if (unsafe && !G.bad.safe) G.bad.safe = why; }
 function startDraw() {
   var last = G && G.k === 'draw' ? G.p : null, p = pick(D.PATIENTS.filter(function (x) { return x !== last && x.name !== startDraw.last; })); startDraw.last = p.name;
-  G = { k: 'draw', p: p, bad: {}, st: 'id', arm: '', sel: [], inches: 0, tq: 0, vein: '', wet: 0, angle: 60 + (Math.random() * 25 | 0), bevel: false, d: 0, filled: [], cur: null, invs: 0, left: [], out: false, end: [], fb: '' };
+  G = { k: 'draw', p: p, bad: {}, st: 'id', arm: '', sel: [], inches: 0, tq: 0, vein: '', feel: '', finger: null, site: [470, 196], wet: 0, angle: 60 + (Math.random() * 25 | 0), bevel: false, d: 0, filled: [], cur: null, invs: 0, left: [], out: false, end: [], fb: '' };
   app.innerHTML = topRow('<span>Full blood draw</span><span class="clock" id="clk"></span>') + '<div class="draw"><div class="view" id="view"></div><div class="panel"><div class="req" id="req"></div><div id="pan" class="panel" aria-live="polite"></div></div></div>';
   stage('id');
 }
@@ -210,8 +210,8 @@ function panel() {
   if (s === 'id') return ask('Your patient sits down. How do you check who this is?', opts('id', mix([['ok', 'Ask them to say their full name and date of birth'], ['yes', 'Ask, "Are you ' + esc(p.name) + '?"'], ['chair', 'Go by the name on the schedule']])));
   if (s === 'arm') return ask('Which arm will you use?', '<p>Read the chart alert first.</p>' + opts('arm', [['left', 'Patient\'s left arm'], ['right', 'Patient\'s right arm']]));
   if (s === 'tubes') return ask('Pick the tubes this order needs.', '<div class="tubes">' + G.shelf.map(function (id) { return tubeBtn(id, 'tsel', 'aria-pressed="' + (G.sel.indexOf(id) >= 0) + '"'); }).join('') + '</div><button type="button" data-a="tok">Check my tubes</button>');
-  if (s === 'tie') return ask('Gloves on. Drag the tourniquet to the right spot above the X.', '<p class="small">Pull the orange band along the arm, or press the left and right arrow keys. Each mark on the ruler is one inch.</p><button type="button" data-a="tie">Tie it here</button>');
-  if (s === 'vein') return ask('The patient makes a fist. Feel each spot, then choose.', opts('feel', D.VEINS.map(function (v, i) { return [v.id, 'Feel spot ' + 'ABCD'[G.spots.indexOf(v.id)], G.spots.indexOf(v.id)]; }).sort(function (a, b) { return a[2] - b[2]; })) + (G.vein ? '<div class="fb"><b>Spot ' + 'ABCD'[G.spots.indexOf(G.vein)] + '</b>' + esc(D.VEINS.filter(function (v) { return v.id === G.vein; })[0].feel) + '</div><button type="button" data-a="use">Use spot ' + 'ABCD'[G.spots.indexOf(G.vein)] + '</button>' : ''));
+  if (s === 'tie') return ask('Gloves on. Drag the tourniquet to the right spot above the bend of the elbow.', '<p class="small">Pull the orange band along the arm, or press the left and right arrow keys. Each mark on the ruler is one inch.</p><button type="button" data-a="tie">Tie it here</button>');
+  if (s === 'vein') return ask('The patient makes a fist. Where will you draw?', '<p>Press on the arm to feel for a vein. The arrow keys move your fingertip too.</p>' + (G.feel ? '<div class="fb"><b>You feel</b>' + esc(G.feel) + '</div><button type="button" data-a="use">Draw here</button>' : ''));
   if (s === 'clean') return ask('Get the site ready.', opts('clean', [['ok', 'Clean it with an alcohol pad'], ['skip', 'Skip cleaning. The skin looks fine']]));
   if (s === 'dry') { ask('The skin is wet with alcohol. What next?', '<div class="timer" aria-hidden="true"><i id="wet" style="width:100%"></i></div><p class="small">Drying is sped up here. In the clinic it takes about 30 seconds.</p>' + opts('dry', [['go', 'Pick up the needle'], ['blow', 'Blow on it so it dries faster'], ['touch', 'Feel the vein one more time']])); return wetTimer(); }
   if (s === 'angle') return ask('Anchor the vein and set your needle.', '<label for="ra">Tilt the needle. Judge the angle by eye</label><input type="range" id="ra" min="5" max="90" value="' + G.angle + '" aria-valuetext="' + G.angle + ' degrees"><button type="button" class="quiet" data-a="bev" aria-pressed="' + G.bevel + '">Turn the bevel. Now facing ' + (G.bevel ? 'up' : 'down') + '</button><button type="button" data-a="ins">Ready to go in</button>');
@@ -244,11 +244,12 @@ function act(a, v) {
     if (miss.length || extra.length) { var w = miss.length ? miss[0][0] + ' needs a different tube. Think about the additive: ' + T[miss[0][1]].add.toLowerCase() + '.' : 'No test here needs the ' + T[extra[0]].name.toLowerCase() + ' tube.'; mark('tubes', p.tests.map(function (t) { return t[0] + ': ' + T[t[1]].name.toLowerCase(); }).join('. ') + '.'); G.fb = no(w); return panel(); }
     G.left = mix(G.need); G.pos = pick([8, 14, 60, 68]); return stage('tie', good('Those are the right tubes. Check that none are expired.')); }
   if (a === 'tie') {
-    var inch = G.pos / 10; if (inch < 2.8 || inch > 4.2) { mark('tie', 'You tied it about ' + inch.toFixed(1) + ' inches above the site.'); G.fb = no(inch < 2.8 ? 'Too close to the site. The vein can collapse or bruise. Move it toward the shoulder.' : 'Too far away to fill the vein well. Move it closer to the X.'); return panel(); }
-    G.tq = Date.now(); G.spots = mix(['mc', 'ce', 'ba', 'ar']); every(250, clock); clock(); return stage('vein', good(untimed() ? 'Snug, and easy to pull loose. It should stay on 1 minute at most.' : 'Snug, and easy to pull loose. The clock is running: 1 minute at most.')); }
-  if (a === 'feel') { G.vein = v; view(); G.fb = ''; return panel(); }
+    var inch = G.pos / 10; if (inch < 2.8 || inch > 4.2) { mark('tie', 'You tied it about ' + inch.toFixed(1) + ' inches above the site.'); G.fb = no(inch < 2.8 ? 'Too close to the site. The vein can collapse or bruise. Move it toward the shoulder.' : 'Too far away to fill the vein well. Move it closer to the elbow.'); return panel(); }
+    G.tq = Date.now(); every(250, clock); clock(); return stage('vein', good(untimed() ? 'Snug, and easy to pull loose. It should stay on 1 minute at most.' : 'Snug, and easy to pull loose. The clock is running: 1 minute at most.')); }
+  if (a === 'use' && !G.vein) { var none = 'You chose a spot with no vein under it. Find a bouncy vein first.'; mark('vein', none); G.fb = no(none); return panel(); }
   if (a === 'use') {
-    var vn = D.VEINS.filter(function (x) { return x.id === G.vein; })[0]; if (!vn.ok) { mark('vein', vn.why, vn.unsafe); G.fb = no(vn.name + '. ' + vn.why); G.vein = ''; view(); return panel(); }
+    var vn = D.VEINS.filter(function (x) { return x.id === G.vein; })[0]; if (!vn.ok) { mark('vein', vn.why, vn.unsafe); G.fb = no(vn.name + '. ' + vn.why); G.vein = G.feel = ''; G.finger = null; view(); return panel(); }
+    G.site = nearest(G.finger, 'mc');
     return stage('clean', good(vn.name + '. ' + vn.why)); }
   if (a === 'clean') { if (v !== 'ok') { mark('dry', 'Always clean the site. Skin germs can follow the needle in.', true); G.fb = no('Skin germs can follow the needle in. Always clean the site.'); return panel(); } G.wet = 1; return stage('dry'); }
   if (a === 'dry') {
@@ -299,45 +300,69 @@ function release(ev) {
 function settle() { if (G.d >= 41) { G.st = 'fill'; stage('fill', good('Flash of blood. Hold it steady with your other hand on the holder.')); } }
 
 // ---- draw pictures ----
-function needle(x, y, ang, len, up) {
-  var r = ang * Math.PI / 180, dx = -Math.cos(r), dy = -Math.sin(r), g = function (d) { return (x + dx * d).toFixed(1) + ' ' + (y + dy * d).toFixed(1); };
-  return '<path d="M' + g(0) + 'L' + g(len) + '" stroke="#8b9098" stroke-width="5"/><path d="M' + g(0) + 'L' + g(len) + '" stroke="#e3e5e8" stroke-width="2"/>' + (up === undefined ? '' : '<g transform="translate(' + g(0) + ') rotate(' + ang + ')"><path d="' + (up ? 'M3 3L-13 -4V3z' : 'M3 -3L-13 4V-3z') + '" fill="#17171a"/></g>') +
-    '<path d="M' + g(len) + 'L' + g(len + 26) + '" stroke="#2f8f55" stroke-width="13"/><path d="M' + g(len + 26) + 'L' + g(len + 110) + '" stroke="#c9d6e2" stroke-width="28"/>';
+// Side view of a needle with its sharp point at x, y. up = the slanted opening faces up. flash = blood in the hub.
+function needle(x, y, ang, len, up, flash) {
+  var flip = up === false ? -1 : 1, id = 'ndl' + ang + flip;
+  return '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d949c"/><stop offset=".3" stop-color="#f7f9fa"/><stop offset=".65" stop-color="#b4bbc2"/><stop offset="1" stop-color="#6c737b"/></linearGradient></defs>' +
+    '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + ang + ') scale(1 ' + flip + ')">' +
+    '<path d="M' + -len + ' -7H-25Q-10 -4.5 0 0H' + -len + 'z" fill="url(#' + id + ')" stroke="#6c737b" stroke-width=".6"/>' +
+    '<path d="M-26 -6.8Q-11 -4.6 -1 -.3Q-13 -1.6 -26 -6.8z" fill="#dfe4e8" stroke="#6c737b" stroke-width=".5"/><path d="M-23 -5.8Q-15 -4.6 -8 -2.3Q-15 -2.9 -23 -5.8z" fill="#3b4148"/>' +
+    '<g transform="translate(' + -len + ' -3.5) scale(1 ' + flip + ')"><path d="M2 -4.5L-8 -7H-26V7H-8L2 4.5z" fill="' + (flash ? '#c8262c' : '#4fae78') + '" stroke="#2c6b48"/><path d="M-26 -11H-31V11H-26z" fill="#3f9466"/><rect x="-112" y="-16" width="81" height="32" rx="5" fill="#dfe9f1" fill-opacity=".85" stroke="#8fa2b3"/><path d="M-106 -10H-38" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M-31 0H-62" stroke="#8b9098" stroke-width="3"/><path d="M-112 -21v42" stroke="#8fa2b3" stroke-width="5" stroke-linecap="round"/></g></g>';
 }
 function sideView() {
   return '<svg viewBox="0 0 560 400" role="img" aria-label="Side view of the skin, the vein and the needle"><rect width="560" height="400" fill="#eef1f4"/><rect y="230" width="560" height="170" fill="#f0c7a4"/><rect y="230" width="560" height="14" fill="#d9a077"/><rect y="270" width="560" height="40" fill="#6d86c4"/><rect y="275" width="560" height="30" fill="#8e1b22"/>' +
-    '<text x="12" y="258" font-size="14" fill="#5a3218">Skin</text><text x="12" y="296" font-size="14" fill="#fff">Vein</text>' + (G.st === 'angle' ? '<g stroke="#6b6b72" stroke-dasharray="4 6" fill="none"><path d="M300 230H70M300 230V40"/></g><text x="74" y="222" font-size="13" fill="#4a4a52">0&deg;</text><text x="308" y="52" font-size="13" fill="#4a4a52">90&deg;</text>' : '') + '<g id="ndl"></g></svg>';
+    '<text x="12" y="258" font-size="14" fill="#5a3218">Skin</text><text x="12" y="296" font-size="14" fill="#fff">Vein</text>' + (G.st === 'angle' ? '<g stroke="#6b6b72" stroke-dasharray="4 6" fill="none"><path d="M300 230H70M300 230V40"/></g><text x="74" y="222" font-size="13" fill="#4a4a52">0&deg;</text><text x="308" y="52" font-size="13" fill="#4a4a52">90&deg;</text>' : '') + '<g id="ndl"></g>' + (G.st === 'angle' ? '<clipPath id="lens"><circle cx="470" cy="112" r="72"/></clipPath><circle cx="470" cy="112" r="72" fill="#fff"/><g id="tip" clip-path="url(#lens)"></g><circle cx="470" cy="112" r="72" fill="none" stroke="#4a4a52" stroke-width="4"/><text x="470" y="206" text-anchor="middle" font-size="14" fill="#4a4a52">Close-up of the tip</text>' : '') + '</svg>';
 }
 function drawNeedle() {
   var g = document.getElementById('ndl'); if (!g) return; var a = G.angle, r = a * Math.PI / 180, L = G.st === 'depth' ? G.d / Math.sin(r) : -4, x0 = G.st === 'depth' ? 250 : 300;
-  g.innerHTML = needle(x0 + Math.cos(r) * L, 230 + Math.sin(r) * L, a, 130, G.bevel) + (G.st === 'depth' && G.d >= 40 ? '<g transform="translate(' + (x0 + Math.cos(r) * (L - 143)).toFixed(1) + ' ' + (230 + Math.sin(r) * (L - 143)).toFixed(1) + ') rotate(' + a + ')"><rect x="-13" y="-6" width="26" height="12" rx="3" fill="#c8262c"/></g><text x="400" y="60" font-size="22" font-weight="800" fill="#a3161d">Flash!</text>' : '');
+  g.innerHTML = needle(x0 + Math.cos(r) * L, 230 + Math.sin(r) * L, a, 130, G.bevel, G.st === 'depth' && G.d >= 40) + (G.st === 'depth' && G.d >= 40 ? '<text x="400" y="60" font-size="22" font-weight="800" fill="#a3161d">Flash!</text>' : '');
+  // The close-up turns with the needle, so the tip stays in the circle.
+  var c = document.getElementById('tip'); if (c) c.innerHTML = '<g transform="translate(' + (470 + Math.cos(r) * 48).toFixed(1) + ' ' + (112 + Math.sin(r) * 48).toFixed(1) + ') scale(3.4)">' + needle(0, 0, a, 130, G.bevel) + '</g>';
 }
 var SITE = 470, INCH = 44;
 function ftPos(up) { return up ? 'translate(724 385) rotate(180)' : 'translate(680 265)'; }
 // The tourniquet: G.pos is tenths of an inch above the site, 0 to 80. The shoulder is on the left.
 function tqAt() { return 'translate(' + (SITE - G.pos / 10 * INCH).toFixed(1) + ' 0)'; }
-function tqText() { return 'about ' + (G.pos / 10).toFixed(1) + ' inches above the site'; }
+function tqText() { return 'about ' + (G.pos / 10).toFixed(1) + ' inches above the bend of the elbow'; }
 function moveTq(pos) {
   G.pos = Math.max(0, Math.min(80, Math.round(pos))); var b = $('#tqb'); if (!b) return;
   b.setAttribute('transform', tqAt()); b.setAttribute('aria-valuenow', G.pos / 10); b.setAttribute('aria-valuetext', tqText());
 }
+// What lies under the skin at the bend of the elbow, as points on the left arm. The artery is never drawn.
+var UNDER = { mc: [[545, 169], [507, 180], [470, 196], [454, 206], [432, 221], [418, 231]], ce: [[400, 148], [430, 150], [500, 155], [545, 160]], ba: [[400, 255], [418, 254], [500, 250], [560, 245]], ar: [[470, 232], [520, 228], [560, 224]] };
+function nearest(p, id) {
+  var best = null, bd = 1e9, L = UNDER[id];
+  for (var i = 0; i + 1 < L.length; i++) { var a = L[i], b = L[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy))), q = [a[0] + dx * t, a[1] + dy * t], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d < bd) { bd = d; best = q; } }
+  best.d = bd; return best;
+}
+// The student presses on the arm at p. Finds what is under the fingertip.
+function feelAt(p) {
+  G.finger = [Math.max(300, Math.min(640, p[0])), Math.max(138, Math.min(272, p[1]))]; G.vein = ''; G.fb = '';
+  if (G.finger[0] < 405 || G.finger[0] > 560) G.feel = 'Firm muscle. You are away from the bend of the elbow, where the best veins are.';
+  else {
+    var id = Object.keys(UNDER).sort(function (a, b) { return nearest(G.finger, a).d - nearest(G.finger, b).d; })[0];
+    if (nearest(G.finger, id).d <= 18) { G.vein = id; G.feel = D.VEINS.filter(function (v) { return v.id === id; })[0].feel; } else G.feel = 'Soft, with no bounce. There is no vein right here.';
+  }
+  view(); panel();
+}
 function armView() {
   // Seen from above, palm up. The left arm has the thumb at the top; the right arm is the mirror image.
-  var f = G.arm === 'right', Y = function (y) { return f ? 400 - y : y; }, puffy = G.tq ? 1 : 0.35;
-  var spot = { mc: [470, 196], ce: [430, 150], ba: [418, 254], ar: [496, 232] }, s = '<svg viewBox="0 0 900 400" role="' + (G.st === 'tie' ? 'group' : 'img') + '" aria-label="' + (G.arm ? 'Patient\'s ' + G.arm + ' arm, palm up' : 'Arm rest on the draw chair') + '"><rect width="900" height="400" fill="#c9cdd3"/><rect y="105" width="900" height="195" fill="#4f5a68"/><rect y="105" width="900" height="8" fill="#6d7a8a"/>';
+  var f = G.arm === 'right', Y = function (y) { return f ? 400 - y : y; }, puffy = G.tq ? 0.5 : 0.12, at = G.site;
+  // The view moves in on the elbow while the student feels for a vein.
+  var s = '<svg viewBox="' + (G.st === 'vein' ? '290 120 360 160' : '0 0 900 400') + '" ' + (G.st === 'vein' ? 'class="press" ' : '') + 'role="' + (G.st === 'tie' ? 'group' : 'img') + '" aria-label="' + (G.arm ? 'Patient\'s ' + G.arm + ' arm, palm up' : 'Arm rest on the draw chair') + '"><rect width="900" height="400" fill="#c9cdd3"/><rect y="105" width="900" height="195" fill="#4f5a68"/><rect y="105" width="900" height="8" fill="#6d7a8a"/>';
   if (G.arm) {
     s += '<g' + (f ? ' transform="matrix(1 0 0 -1 0 400)"' : '') + '><path d="M0 96Q150 92 300 118Q400 134 470 134Q560 122 640 144Q700 154 742 158L752 252Q680 256 620 272Q540 292 470 276Q380 272 300 290Q150 312 0 308z" fill="#dba884" stroke="#a87350" stroke-width="2"/>' +
       '<path d="M738 158Q752 128 786 104Q804 96 808 110Q808 126 790 144L806 160L872 158Q886 160 884 171Q882 180 868 180L890 184Q900 188 898 197Q896 206 886 206L880 208Q890 214 886 223Q882 230 872 229L858 230Q868 238 862 246Q856 252 846 250L800 250Q770 256 748 252z" fill="#dba884" stroke="#a87350" stroke-width="2"/>' +
       '<path d="M0 96Q110 94 130 100Q142 200 130 306Q60 310 0 308z" fill="#7a8797"/><g fill="none" stroke="#5570b0" stroke-linecap="round" opacity="' + puffy + '"><path d="M180 150Q320 142 430 150Q560 158 730 186" stroke-width="9"/><path d="M180 262Q320 262 418 254Q560 246 730 226" stroke-width="9"/><path d="M560 166Q500 178 470 196Q440 216 380 256" stroke-width="13"/></g><path d="M462 140Q478 200 466 272" fill="none" stroke="#a87350" stroke-width="2" opacity=".6"/></g>';
-    if (G.st === 'tie') s += '<g stroke="#17171a" stroke-width="2"><path d="M' + SITE + ' 340H' + (SITE - 8 * INCH) + '"/>' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<path d="M' + (SITE - i * INCH) + ' 332v16"/>'; }).join('') + '</g><text x="' + (SITE + 12) + '" y="346" font-size="17" fill="#17171a">Site</text><text x="' + (SITE - 7) + '" y="203" font-size="22" font-weight="800" fill="#17171a">X</text>';
-    if (G.st === 'tie' || G.tq) { var drag = G.st === 'tie'; s += '<g id="tqb" transform="' + tqAt() + '"' + (drag ? ' class="grab" role="slider" tabindex="0" aria-label="Tourniquet, inches above the site" aria-valuemin="0" aria-valuemax="8" aria-valuenow="' + G.pos / 10 + '" aria-valuetext="' + tqText() + '"' : '') + '>' +
+    if (G.st === 'tie') s += '<g stroke="#17171a" stroke-width="2"><path d="M' + SITE + ' 340H' + (SITE - 8 * INCH) + '"/>' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<path d="M' + (SITE - i * INCH) + ' 332v16"/>'; }).join('') + '</g><text x="' + (SITE + 12) + '" y="346" font-size="17" fill="#17171a">Bend of the elbow</text>';
+    if (G.st === 'tie' || G.tq) { var drag = G.st === 'tie'; s += '<g id="tqb" transform="' + tqAt() + '"' + (drag ? ' class="grab" role="slider" tabindex="0" aria-label="Tourniquet, inches above the bend of the elbow" aria-valuemin="0" aria-valuemax="8" aria-valuenow="' + G.pos / 10 + '" aria-valuetext="' + tqText() + '"' : '') + '>' +
       // The clear box makes the band wide enough for a fingertip.
       (drag ? '<rect x="-60" y="84" width="120" height="232" fill="transparent"/>' : '') + '<rect class="band" x="-11" y="104" width="22" height="192" rx="6" fill="#e06a1c"/><path d="M0 200l34 -16v14l-30 12z" fill="#c25410"/>' +
       (drag ? '<path d="M-20 140l-12 10 12 10M20 140l12 10-12 10" fill="none" stroke="#17171a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' : '') + '</g>'; }
-    if (G.st === 'vein') G.spots.forEach(function (id, i) { var q = spot[id]; s += '<g data-a="feel" data-v="' + id + '" style="cursor:pointer"><circle cx="' + q[0] + '" cy="' + Y(q[1]) + '" r="17" fill="' + (G.vein === id ? '#f2c94c' : '#fff') + '" stroke="#17171a" stroke-width="2"/><text x="' + q[0] + '" y="' + (Y(q[1]) + 6) + '" text-anchor="middle" font-size="17" font-weight="800" fill="#17171a">' + 'ABCD'[i] + '</text></g>'; });
-    if (G.st === 'dry') s += '<circle cx="470" cy="' + Y(196) + '" r="34" fill="#fff" opacity="' + (G.wet > 0 ? 0.5 : 0.12) + '"/>';
-    if ((G.st === 'fill' || G.st === 'out') && !G.out) s += '<g>' + '<path d="M470 ' + Y(196) + 'L520 ' + (Y(196) - 5) + '" stroke="#e3e5e8" stroke-width="4"/><rect x="518" y="' + (Y(196) - 14) + '" width="20" height="16" fill="#2f8f55"/><rect x="538" y="' + (Y(196) - 21) + '" width="92" height="30" rx="4" fill="#c9d6e2" stroke="#6b6b72"/></g>';
-    if (G.out) s += '<rect x="446" y="' + (Y(196) - 22) + '" width="48" height="44" rx="4" fill="#fff" stroke="#b9b9be"/>';
+    if (G.st === 'vein' && G.finger) s += '<g transform="translate(' + G.finger[0] + ' ' + Y(G.finger[1]) + ')"><ellipse rx="10" ry="12" fill="#e8f1fa" fill-opacity=".75" stroke="#17171a" stroke-width="2"/><circle r="2" fill="#17171a"/></g>';
+    if (G.st === 'dry') s += '<circle cx="' + at[0] + '" cy="' + Y(at[1]) + '" r="34" fill="#fff" opacity="' + (G.wet > 0 ? 0.5 : 0.12) + '"/>';
+    if ((G.st === 'fill' || G.st === 'out') && !G.out) s += '<g transform="translate(' + at[0] + ' ' + Y(at[1]) + ')"><ellipse rx="5" ry="3" fill="#a8704c"/><path d="M0 0L48 -5" stroke="#7d848c" stroke-width="5"/><path d="M0 -.6L48 -5.6" stroke="#f1f4f6" stroke-width="2"/><g transform="rotate(-6 48 -5)"><path d="M46 -9l8 -3h14v14h-14l-8 -3z" fill="#4fae78" stroke="#2c6b48"/><rect x="68" y="-20" width="84" height="30" rx="5" fill="#dfe9f1" fill-opacity=".9" stroke="#8fa2b3"/><path d="M152 -25v40" stroke="#8fa2b3" stroke-width="5" stroke-linecap="round"/></g></g>';
+    if (G.out) s += '<rect x="' + (at[0] - 24) + '" y="' + (Y(at[1]) - 22) + '" width="48" height="44" rx="4" fill="#fff" stroke="#b9b9be"/>';
     if (G.st === 'fill' && G.cur) s += '<g id="ft" transform="' + ftPos(0) + '">' + tubeSvg(G.cur, G.fillv * 0.75).replace(/<\/?svg[^>]*>/g, '') + '</g>';
     G.filled.forEach(function (id, i) { s += '<g transform="translate(' + (20 + i * 44) + ' 285) scale(.9)">' + tubeSvg(id).replace(/<\/?svg[^>]*>/g, '') + '</g>'; });
   }
@@ -370,6 +395,15 @@ addEventListener('pointermove', function (e) { if (tqDrag && tqDrag.id === e.poi
 ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, function (e) { if (!tqDrag || tqDrag.id !== e.pointerId) return; tqDrag = null; var b = $('#tqb'); if (b) b.classList.remove('on'); }); });
 // Without this, a touch screen treats the drag as a scroll and cuts it off.
 app.addEventListener('touchstart', function (e) { if (e.target.closest('.grab')) e.preventDefault(); }, { passive: false });
+app.addEventListener('pointerdown', function (e) {
+  if (!G || G.st !== 'vein' || e.button || !e.target.closest('.press')) return;
+  var m = $('#view svg').getScreenCTM(), y = (e.clientY - m.f) / m.d; feelAt([(e.clientX - m.e) / m.a, G.arm === 'right' ? 400 - y : y]);
+});
+addEventListener('keydown', function (e) {
+  if (!G || G.st !== 'vein' || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  var d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key]; if (!d) return;
+  e.preventDefault(); var p = G.finger || [524, 200]; feelAt(G.finger ? [p[0] + d[0], p[1] + (G.arm === 'right' ? -d[1] : d[1])] : p);
+});
 // Arrow keys move the band the way they point, wherever the focus is on this step.
 addEventListener('keydown', function (e) {
   if (!G || G.st !== 'tie' || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
