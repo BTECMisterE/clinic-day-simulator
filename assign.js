@@ -10,7 +10,7 @@ var day = function (d) { return new Date(d + 'T12:00:00').toLocaleDateString([],
 var today = function () { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); };
 var dueEnd = function (a) { return new Date(a.due + 'T23:59:59.999').getTime(); };
 // A link is only followed if it points inside this site.
-var safeGo = function (g) { return /^(#go=\w+|[a-z0-9-]+\/(#c\d+)?)$/.test(g) ? g : ''; };
+var safeGo = function (g) { return /^(#go=\w+|[a-z0-9-]+\/(#c\d+|#v=[a-z0-9-]+)?)$/.test(g) ? g : ''; };
 
 // What a teacher can assign. A menu.js line is assignable if it is a shift type (set), or a module page
 // whose saved rounds start with a known name: listed here, or given as did on its menu.js line.
@@ -32,6 +32,10 @@ function chapters() {
   var has = {}; S.topics.forEach(function (t) { t.questions.forEach(function (q) { has[q[5]] = true; }); });
   return S.chapters.map(function (n, i) { return has[i + 1] ? { title: 'Chapter ' + (i + 1) + ': ' + n, match: 'CMAC study: Chapter ' + (i + 1) + ', ', exact: false, go: 'study/#c' + (i + 1) } : null; }).filter(Boolean);
 }
+// Single patient visits (scenarios/visits.js). Each finished visit is saved under its own name.
+function visits() {
+  return (window.VISITS || []).map(function (v) { return { title: 'Patient visit: ' + v.n, match: 'Scenarios: ' + v.n, exact: true, go: 'scenarios/#v=' + v.id, name: v.n, about: v.why }; });
+}
 // Work counts if it was finished after the assignment was made. Returns { at: first finish, late, best: percent }.
 function result(a, work) {
   var l = work.filter(function (w) { return w.done && w.at >= a.at && (a.exact ? w.what === a.match : String(w.what).indexOf(a.match) === 0); });
@@ -40,7 +44,7 @@ function result(a, work) {
   l.forEach(function (w) { var ok = 0, n = 0; (w.groups || []).forEach(function (g) { ok += g.ok; n += g.n; }); if (n) best = Math.max(best || 0, Math.round(ok / n * 100)); });
   return { at: first, late: first > dueEnd(a), best: best };
 }
-window.ASSIGN = { activities: activities, chapters: chapters, result: result, dueEnd: dueEnd, day: day, today: function () { return []; }, paint: function () {} };
+window.ASSIGN = { activities: activities, chapters: chapters, visits: visits, result: result, dueEnd: dueEnd, day: day, today: function () { return []; }, paint: function () {} };
 
 var box = document.getElementById('assign');
 if (!box) return;

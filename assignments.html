@@ -18,6 +18,8 @@ label{display:grid;gap:4px;font-weight:600;font-size:14px;max-width:100%}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:8px}
 th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid #dcdde0}
 details{border:1px solid #b9b9be;border-radius:10px;padding:10px 14px;margin:10px 0}summary{cursor:pointer;min-height:32px}
+fieldset{border:0;padding:0;margin:0}.visits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:4px 16px;margin-top:8px}
+.visits label{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:6px 0;cursor:pointer}.visits input{width:22px;height:22px;min-height:0;margin:0;flex:none}.visits span{font-weight:400;font-size:14px;color:#55555c;display:block}
 .ok{color:#22682a;font-weight:600}.bad{color:#a3161d;font-weight:600}.small{font-size:14px;color:#55555c}
 @media print{.bar,.no-print,[data-acct]{display:none!important}main{padding:0}}
 </style>
@@ -36,6 +38,7 @@ details{border:1px solid #b9b9be;border-radius:10px;padding:10px 14px;margin:10p
 <script src="account.js"></script>
 <script src="menu.js"></script>
 <script src="study/data.js"></script>
+<script src="scenarios/visits.js"></script>
 <script src="assign.js"></script>
 <script>
 // Teacher page. A teacher sees only the classes they made (see firebase/firestore.rules).
@@ -44,7 +47,7 @@ details{border:1px solid #b9b9be;border-radius:10px;padding:10px 14px;margin:10p
 var $=function(i){return document.getElementById(i)},ROOMS=[],cur=null,run=0,who='-',busy=false,shown={};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
 var when=function(t){return new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})};
-var ACTS=ASSIGN.activities(),CHAPS=ASSIGN.chapters(),ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+var ACTS=ASSIGN.activities(),CHAPS=ASSIGN.chapters(),VIS=ASSIGN.visits(),ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function msg(m){$('msg').textContent=m||'';$('msg').hidden=!m}
 function fail(e){msg(e&&e.code==='permission-denied'?'The database refused. Publish the newest rules in Firebase (Firestore > Rules), then reload.':'Could not reach the server. Check the internet and reload.')}
 function db(){return ACCT.db()}
@@ -80,6 +83,7 @@ function options(){
  var group=function(label,l,k){return'<optgroup label="'+label+'">'+l.map(function(x,i){return'<option value="'+k+i+'">'+esc(x.title)+'</option>'}).join('')+'</optgroup>'};
  return'<option value="">Choose one</option>'+group('Practice activities',ACTS,'a')+group('Book chapters (CMAC study quiz)',CHAPS,'c');
 }
+function visitList(){return VIS.length?'<details id="vis"><summary><b>Patient visit scenarios</b>: pick one or more <span id="nvis" class="small"></span></summary><fieldset class="visits" aria-label="Patient visit scenarios">'+VIS.map(function(x,i){return'<label><input type="checkbox" name="visit" value="'+i+'"><b>'+esc(x.name)+'<span>'+esc(x.about)+'</span></b></label>'}).join('')+'</fieldset></details>':''}
 function cell(a,m){
  var r=ASSIGN.result(a,m.work);
  if(r)return'<span class="ok">\u2713 Finished '+esc(when(r.at))+(r.late?' (late)':'')+'</span>'+(r.best==null?'':', best '+r.best+'%');
@@ -96,7 +100,7 @@ function draw(){
  if(!cur){$('out').innerHTML='<p>Make a class, then give students its code. Only students who join with your code get your assignments.</p>'+make;return}
  var h='<div class="tools no-print">'+(ROOMS.length>1?'<label>Class<select id="pick">'+ROOMS.map(function(r){return'<option value="'+r.id+'">'+esc(r.name)+'</option>'}).join('')+'</select></label>':'')+'<button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>'+
   '<h2>'+esc(cur.name)+'</h2><p>Class code: <span class="code">'+esc(cur.id)+'</span></p><p class="small">Students sign in on the Main Menu and type it under "Which class are you in?"'+(cur.open?'':' <b>New students cannot join right now.</b>')+'</p>'+
-  '<h2 class="no-print">Assign something</h2><form id="newa" class="tools no-print"><label>What<select id="what" required>'+options()+'</select></label><label>Due date<input type="date" id="due" required></label><button>Assign</button></form><p class="small no-print">A student has finished it when they complete it after you assign it. For a practice lab, one finished game counts.</p>'+
+  '<h2 class="no-print">Assign something</h2><form id="newa" class="no-print"><div class="tools"><label>What<select id="what">'+options()+'</select></label></div>'+visitList()+'<div class="tools"><label>Due date<input type="date" id="due" required></label><button>Assign</button></div><p id="need" class="bad" role="alert"></p></form><p class="small no-print">A student has finished it when they complete it after you assign it. For a practice lab, one finished game counts. A patient visit counts when they reach the score at the end.</p>'+
   '<h2>Assignments</h2>'+(cur.list.length?cur.list.map(assignment).join(''):'<p>Nothing assigned yet.</p>')+
   '<h2>Students ('+cur.members.length+')</h2>'+(cur.members.length?'<div class="scroll"><table><tbody>'+cur.members.map(function(m){return'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.email)+'</td><td class="no-print"><button type="button" class="quiet" data-kick="'+esc(m.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table></div>':'<p>Nobody yet.</p>')+
   '<div class="tools no-print"><button type="button" class="quiet" id="lock">'+(cur.open?'Stop new students joining':'Let students join again')+'</button><button type="button" class="quiet" id="delc">Delete this class</button></div><h2 class="no-print">Another class</h2>'+make;
@@ -106,7 +110,9 @@ function draw(){
 function change(job,after){if(busy)return;busy=true;job().then(function(){busy=false;return after()},function(e){busy=false;msg(e&&e.say||'That did not save. '+(e&&e.code==='permission-denied'?'The database refused it.':'Check the internet and try again.'))})}
 function newCode(tries){var a=new Uint32Array(6),c='';crypto.getRandomValues(a);for(var i=0;i<6;i++)c+=ALPHA[a[i]%ALPHA.length];return ref(c).get().then(function(d){if(!d.exists)return c;if(tries>4)throw new Error('no code');return newCode(tries+1)})}
 function makeClass(name){var code;change(function(){return newCode(0).then(function(c){code=c;return ref(c).set({teacherUid:ACCT.id(),teacherName:ACCT.name(),name:name,open:true,at:Date.now()})}).then(function(){ROOMS.push({id:code,name:name,open:true,teacherUid:ACCT.id()})})},function(){return open(code)})}
-function assign(v,due){var x=(v[0]==='a'?ACTS:CHAPS)[+v.slice(1)];if(!x)return;var id;change(function(){var d=ref(cur.id).collection('assignments').doc();id=d.id;return d.set({title:x.title.slice(0,120),match:x.match,exact:x.exact,go:x.go,due:due,at:Date.now()})},function(){shown[id]=true;return open(cur.id)})}
+// Several can be given at once, all with the same due date. They are saved together, so none is left out.
+function assign(picks,due){var ids=[];change(function(){var batch=db().batch(),now=Date.now();picks.forEach(function(x,i){var d=ref(cur.id).collection('assignments').doc();ids.push(d.id);batch.set(d,{title:x.title.slice(0,120),match:x.match.slice(0,120),exact:x.exact,go:x.go,due:due,at:now+i})});return batch.commit()},function(){if(ids.length===1)shown[ids[0]]=true;return open(cur.id)})}
+function checked(){return[].map.call(document.querySelectorAll('input[name=visit]:checked'),function(c){return VIS[+c.value]})}
 function all(q){return q.get().then(function(s){return Promise.all(s.docs.map(function(x){return x.ref.delete()}))})}
 function deleteClass(){var code=cur.id;change(function(){return all(ref(code).collection('assignments')).then(function(){return all(ref(code).collection('members'))}).then(function(){return ref(code).delete()})},function(){ROOMS=ROOMS.filter(function(r){return r.id!==code});cur=null;if(ROOMS.length)return open(ROOMS[0].id);msg('Class deleted.');draw()})}
 // Buttons that remove something ask for a second tap.
@@ -119,8 +125,11 @@ $('out').addEventListener('click',function(e){var b=e.target.closest('button');i
  else if(b.dataset.kick){if(sure(b))change(function(){return ref(cur.id).collection('members').doc(b.dataset.kick).delete()},function(){return open(cur.id)})}
 });
 $('out').addEventListener('submit',function(e){e.preventDefault();
- if(e.target.id==='newc'){var n=$('cname').value.trim().slice(0,60);if(n)makeClass(n)}else if($('what').value&&$('due').value)assign($('what').value,$('due').value)});
-$('out').addEventListener('change',function(e){if(e.target.id==='pick')open(e.target.value)});
+ if(e.target.id==='newc'){var n=$('cname').value.trim().slice(0,60);if(n)makeClass(n);return}
+ var v=$('what').value,picks=(v?[(v[0]==='a'?ACTS:CHAPS)[+v.slice(1)]]:[]).concat(checked());
+ $('need').textContent=picks.length?'':'Choose something under What, or tick a patient visit.';
+ if(picks.length&&$('due').value)assign(picks,$('due').value)});
+$('out').addEventListener('change',function(e){if(e.target.id==='pick')open(e.target.value);else if(e.target.name==='visit'){var n=checked().length;$('nvis').textContent=n?'('+n+' picked)':'';$('need').textContent=''}});
 $('out').addEventListener('toggle',function(e){if(e.target.dataset.a)shown[e.target.dataset.a]=e.target.open},true);
 function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}}ACCT.onChange(check);check();
 })();
