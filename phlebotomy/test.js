@@ -12,11 +12,20 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   const solveMatch = async p => { for (let i = 0; i < 20 && await p.locator('.ask').count(); i++) {
     const a = await p.evaluate(() => { const q = document.querySelector('.ask').textContent, T = PHLEB.TUBES; for (const k in T) { if (q.includes('inversions') && q.toLowerCase().includes('the ' + T[k].name.toLowerCase())) return T[k].invText; if (T[k].tests.includes(q) || q === 'Additive: ' + T[k].add) return k; } });
     await tap(p, 'm', a); await tap(p, 'mn'); } };
+  const tqNow = p => p.getAttribute('#tqb', 'aria-valuenow').then(Number), inch = p => p.evaluate(() => 44 * document.querySelector('#view svg').getScreenCTM().a);
+  // Moves the band to 3.5 inches: by keyboard, by finger on a touch screen, or by mouse.
+  const setTq = async (p, o) => {
+    await p.locator('#tqb').scrollIntoViewIfNeeded(); const from = await tqNow(p), box = await p.locator('#tqb .band').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2, dx = (from - 3.5) * await inch(p);
+    if (o.key) { for (let i = 0; i < 40 && Math.abs(await tqNow(p) - 3.5) > 0.15; i++) await p.keyboard.press(await tqNow(p) < 3.5 ? 'ArrowLeft' : 'ArrowRight'); check('arrow keys move the tourniquet', Math.abs(await tqNow(p) - 3.5) < 0.2); return; }
+    if (o.touch) { const c = await p.context().newCDPSession(p), send = (type, px) => c.send('Input.dispatchTouchEvent', { type, touchPoints: px === undefined ? [] : [{ x: px, y }] }); await send('touchStart', x + 12); for (let i = 1; i <= 6; i++) await send('touchMove', x + 12 + dx * i / 6); await send('touchEnd'); check('a finger drags the tourniquet', Math.abs(await tqNow(p) - 3.5) < 0.2, await tqNow(p)); return; }
+    await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + dx, y, { steps: 6 }); const b2 = await p.locator('#tqb .band').boundingBox(); check('the tourniquet stays under the mouse', Math.abs(b2.x + b2.width / 2 - (x + dx)) < 3); await p.mouse.up();
+    const at = await tqNow(p); await p.mouse.move(x, y); check('it stays put after letting go', at === await tqNow(p) && Math.abs(at - 3.5) < 0.2, at);
+  };
   const solveDraw = async (p, o = {}) => {
     await tap(p, 'id', 'ok'); const pt = await p.evaluate(() => PHLEB.PATIENTS.find(x => document.querySelector('#req').textContent.includes(x.name)));
     if (o.bad) { await tap(p, 'arm', pt.bad); check('unsafe arm is refused', /Careful/.test(await txt(p))); } await tap(p, 'arm', pt.bad === 'left' ? 'right' : 'left');
     await shot(p, 'draw-tubes'); for (const t of pt.tests) await tap(p, 'tsel', t[1]); await tap(p, 'tok');
-    await p.fill('#rt', '35'); await shot(p, 'draw-tie-' + (pt.bad === 'left' ? 'right' : 'left')); await tap(p, 'tie');
+    await setTq(p, o); await shot(p, 'draw-tie-' + (pt.bad === 'left' ? 'right' : 'left')); await tap(p, 'tie');
     if (o.bad) { await p.click('.opts [data-v=ar]'); await tap(p, 'use'); check('artery is refused', /artery/.test(await txt(p))); }
     await p.click('.opts [data-v=mc]'); await shot(p, 'draw-vein'); await tap(p, 'use'); await tap(p, 'clean', 'ok'); await p.waitForFunction(() => document.querySelector('#wet').dataset.d); await tap(p, 'dry', 'go');
     if (o.bad) { await tap(p, 'ins'); check('steep needle and bevel down are caught', /Too steep/.test(await txt(p)) && /bevel up/.test(await txt(p))); }
@@ -49,6 +58,12 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   const p = await signIn();
   await tap(p, 'play', 'draw'); await solveDraw(p, { bad: true }); check('messy draw loses the right steps', /5 of 14/.test(await txt(p)), await txt(p)); await shot(p, 'draw-messy');
   await tap(p, 'guide'); await shot(p, 'guide'); check('tube guide lists 7 tubes', await p.locator('tbody tr').count() === 7);
+  })(), (async () => {
+  const p = await open({ viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true });
+  await tap(p, 'play', 'draw'); await tap(p, 'id', 'ok'); const pt = await p.evaluate(() => PHLEB.PATIENTS.find(x => document.querySelector('#req').textContent.includes(x.name)));
+  await tap(p, 'arm', pt.bad === 'left' ? 'right' : 'left'); for (const t of pt.tests) await tap(p, 'tsel', t[1]); await tap(p, 'tok');
+  check('no separate slider on the tourniquet step', await p.locator('input[type=range]').count() === 0); await tap(p, 'tie'); check('a wrong spot is refused', /Too (close|far)/.test(await txt(p)));
+  await setTq(p, { touch: true }); await shot(p, 'phone-tie'); await tap(p, 'tie'); check('the right spot is accepted after a touch drag', /Snug/.test(await txt(p)));
   })(), (async () => {
   const p = await open({ viewport: { width: 390, height: 800 }, colorScheme: 'dark', hasTouch: true }); await shot(p, 'phone-home'); await p.check('#ut'); await tap(p, 'play', 'draw'); await solveDraw(p, { key: true }); check('no clocks and keyboard needle: 13 of 13', /13 of 13/.test(await txt(p)), await txt(p)); check('no sideways scroll on a phone', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await tap(p, 'home'); await tap(p, 'play', 'match'); check('no clock bar when clocks are off', await p.locator('.timer').count() === 0); await shot(p, 'phone-match');
   await p.goto(base); await shot(p, 'start'); await p.click('.mi[href="phlebotomy/"]'); await p.waitForSelector('.games'); check('practice menu opens the lab', true);
