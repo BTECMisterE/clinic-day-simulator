@@ -258,4 +258,7 @@ app.addEventListener('click', function (e) {
 });
 ACCT.onChange(function () { if (!G && $('[data-acct]')) home(); });
 home();
+// An assignment links straight to one visit, such as scenarios/#v=chest. A half-finished one carries on.
+var want = visit((location.hash.match(/^#v=([a-z0-9-]+)$/) || [])[1]);
+if (want) { history.replaceState(null, '', location.pathname + location.search); var half = saved(mine(load())); start(want.id, half && half.k === want.id ? half : null); }
 })();
