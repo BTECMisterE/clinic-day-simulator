@@ -210,7 +210,7 @@ function panel() {
   if (s === 'id') return ask('Your patient sits down. How do you check who this is?', opts('id', mix([['ok', 'Ask them to say their full name and date of birth'], ['yes', 'Ask, "Are you ' + esc(p.name) + '?"'], ['chair', 'Go by the name on the schedule']])));
   if (s === 'arm') return ask('Which arm will you use?', '<p>Read the chart alert first.</p>' + opts('arm', [['left', 'Patient\'s left arm'], ['right', 'Patient\'s right arm']]));
   if (s === 'tubes') return ask('Pick the tubes this order needs.', '<div class="tubes">' + G.shelf.map(function (id) { return tubeBtn(id, 'tsel', 'aria-pressed="' + (G.sel.indexOf(id) >= 0) + '"'); }).join('') + '</div><button type="button" data-a="tok">Check my tubes</button>');
-  if (s === 'tie') return ask('Gloves on. Slide the tourniquet to the right spot.', '<label for="rt">Distance above the X</label><input type="range" id="rt" min="0" max="80" value="' + G.pos + '" aria-valuetext="about ' + (G.pos / 10).toFixed(1) + ' inches"><p class="small">Each mark on the ruler is one inch.</p><button type="button" data-a="tie">Tie it here</button>');
+  if (s === 'tie') return ask('Gloves on. Drag the tourniquet to the right spot above the X.', '<p class="small">Pull the orange band along the arm, or press the left and right arrow keys. Each mark on the ruler is one inch.</p><button type="button" data-a="tie">Tie it here</button>');
   if (s === 'vein') return ask('The patient makes a fist. Feel each spot, then choose.', opts('feel', D.VEINS.map(function (v, i) { return [v.id, 'Feel spot ' + 'ABCD'[G.spots.indexOf(v.id)], G.spots.indexOf(v.id)]; }).sort(function (a, b) { return a[2] - b[2]; })) + (G.vein ? '<div class="fb"><b>Spot ' + 'ABCD'[G.spots.indexOf(G.vein)] + '</b>' + esc(D.VEINS.filter(function (v) { return v.id === G.vein; })[0].feel) + '</div><button type="button" data-a="use">Use spot ' + 'ABCD'[G.spots.indexOf(G.vein)] + '</button>' : ''));
   if (s === 'clean') return ask('Get the site ready.', opts('clean', [['ok', 'Clean it with an alcohol pad'], ['skip', 'Skip cleaning. The skin looks fine']]));
   if (s === 'dry') { ask('The skin is wet with alcohol. What next?', '<div class="timer" aria-hidden="true"><i id="wet" style="width:100%"></i></div><p class="small">Drying is sped up here. In the clinic it takes about 30 seconds.</p>' + opts('dry', [['go', 'Pick up the needle'], ['blow', 'Blow on it so it dries faster'], ['touch', 'Feel the vein one more time']])); return wetTimer(); }
@@ -244,7 +244,7 @@ function act(a, v) {
     if (miss.length || extra.length) { var w = miss.length ? miss[0][0] + ' needs a different tube. Think about the additive: ' + T[miss[0][1]].add.toLowerCase() + '.' : 'No test here needs the ' + T[extra[0]].name.toLowerCase() + ' tube.'; mark('tubes', p.tests.map(function (t) { return t[0] + ': ' + T[t[1]].name.toLowerCase(); }).join('. ') + '.'); G.fb = no(w); return panel(); }
     G.left = mix(G.need); G.pos = pick([8, 14, 60, 68]); return stage('tie', good('Those are the right tubes. Check that none are expired.')); }
   if (a === 'tie') {
-    var inch = G.pos / 10; if (inch < 2.8 || inch > 4.2) { mark('tie', 'You tied it about ' + inch.toFixed(1) + ' inches above the site.'); G.fb = no(inch < 2.8 ? 'Too close to the site. The vein can collapse or bruise. Slide it up.' : 'Too far away to fill the vein well. Slide it closer.'); return panel(); }
+    var inch = G.pos / 10; if (inch < 2.8 || inch > 4.2) { mark('tie', 'You tied it about ' + inch.toFixed(1) + ' inches above the site.'); G.fb = no(inch < 2.8 ? 'Too close to the site. The vein can collapse or bruise. Move it toward the shoulder.' : 'Too far away to fill the vein well. Move it closer to the X.'); return panel(); }
     G.tq = Date.now(); G.spots = mix(['mc', 'ce', 'ba', 'ar']); every(250, clock); clock(); return stage('vein', good(untimed() ? 'Snug, and easy to pull loose. It should stay on 1 minute at most.' : 'Snug, and easy to pull loose. The clock is running: 1 minute at most.')); }
   if (a === 'feel') { G.vein = v; view(); G.fb = ''; return panel(); }
   if (a === 'use') {
@@ -314,16 +314,26 @@ function drawNeedle() {
 }
 var SITE = 470, INCH = 44;
 function ftPos(up) { return up ? 'translate(724 385) rotate(180)' : 'translate(680 265)'; }
+// The tourniquet: G.pos is tenths of an inch above the site, 0 to 80. The shoulder is on the left.
+function tqAt() { return 'translate(' + (SITE - G.pos / 10 * INCH).toFixed(1) + ' 0)'; }
+function tqText() { return 'about ' + (G.pos / 10).toFixed(1) + ' inches above the site'; }
+function moveTq(pos) {
+  G.pos = Math.max(0, Math.min(80, Math.round(pos))); var b = $('#tqb'); if (!b) return;
+  b.setAttribute('transform', tqAt()); b.setAttribute('aria-valuenow', G.pos / 10); b.setAttribute('aria-valuetext', tqText());
+}
 function armView() {
   // Seen from above, palm up. The left arm has the thumb at the top; the right arm is the mirror image.
   var f = G.arm === 'right', Y = function (y) { return f ? 400 - y : y; }, puffy = G.tq ? 1 : 0.35;
-  var spot = { mc: [470, 196], ce: [430, 150], ba: [418, 254], ar: [496, 232] }, s = '<svg viewBox="0 0 900 400" role="img" aria-label="' + (G.arm ? 'Patient\'s ' + G.arm + ' arm, palm up' : 'Arm rest on the draw chair') + '"><rect width="900" height="400" fill="#c9cdd3"/><rect y="105" width="900" height="195" fill="#4f5a68"/><rect y="105" width="900" height="8" fill="#6d7a8a"/>';
+  var spot = { mc: [470, 196], ce: [430, 150], ba: [418, 254], ar: [496, 232] }, s = '<svg viewBox="0 0 900 400" role="' + (G.st === 'tie' ? 'group' : 'img') + '" aria-label="' + (G.arm ? 'Patient\'s ' + G.arm + ' arm, palm up' : 'Arm rest on the draw chair') + '"><rect width="900" height="400" fill="#c9cdd3"/><rect y="105" width="900" height="195" fill="#4f5a68"/><rect y="105" width="900" height="8" fill="#6d7a8a"/>';
   if (G.arm) {
     s += '<g' + (f ? ' transform="matrix(1 0 0 -1 0 400)"' : '') + '><path d="M0 96Q150 92 300 118Q400 134 470 134Q560 122 640 144Q700 154 742 158L752 252Q680 256 620 272Q540 292 470 276Q380 272 300 290Q150 312 0 308z" fill="#dba884" stroke="#a87350" stroke-width="2"/>' +
       '<path d="M738 158Q752 128 786 104Q804 96 808 110Q808 126 790 144L806 160L872 158Q886 160 884 171Q882 180 868 180L890 184Q900 188 898 197Q896 206 886 206L880 208Q890 214 886 223Q882 230 872 229L858 230Q868 238 862 246Q856 252 846 250L800 250Q770 256 748 252z" fill="#dba884" stroke="#a87350" stroke-width="2"/>' +
       '<path d="M0 96Q110 94 130 100Q142 200 130 306Q60 310 0 308z" fill="#7a8797"/><g fill="none" stroke="#5570b0" stroke-linecap="round" opacity="' + puffy + '"><path d="M180 150Q320 142 430 150Q560 158 730 186" stroke-width="9"/><path d="M180 262Q320 262 418 254Q560 246 730 226" stroke-width="9"/><path d="M560 166Q500 178 470 196Q440 216 380 256" stroke-width="13"/></g><path d="M462 140Q478 200 466 272" fill="none" stroke="#a87350" stroke-width="2" opacity=".6"/></g>';
     if (G.st === 'tie') s += '<g stroke="#17171a" stroke-width="2"><path d="M' + SITE + ' 340H' + (SITE - 8 * INCH) + '"/>' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(function (i) { return '<path d="M' + (SITE - i * INCH) + ' 332v16"/>'; }).join('') + '</g><text x="' + (SITE + 12) + '" y="346" font-size="17" fill="#17171a">Site</text><text x="' + (SITE - 7) + '" y="203" font-size="22" font-weight="800" fill="#17171a">X</text>';
-    if (G.st === 'tie' || G.tq) { var x = SITE - (G.pos / 10) * INCH; s += '<g id="tqb" transform="translate(' + x.toFixed(1) + ' 0)"><rect x="-11" y="' + (f ? 104 : 104) + '" width="22" height="192" rx="6" fill="#e06a1c"/><path d="M0 200l34 -16v14l-30 12z" fill="#c25410"/></g>'; }
+    if (G.st === 'tie' || G.tq) { var drag = G.st === 'tie'; s += '<g id="tqb" transform="' + tqAt() + '"' + (drag ? ' class="grab" role="slider" tabindex="0" aria-label="Tourniquet, inches above the site" aria-valuemin="0" aria-valuemax="8" aria-valuenow="' + G.pos / 10 + '" aria-valuetext="' + tqText() + '"' : '') + '>' +
+      // The clear box makes the band wide enough for a fingertip.
+      (drag ? '<rect x="-60" y="84" width="120" height="232" fill="transparent"/>' : '') + '<rect class="band" x="-11" y="104" width="22" height="192" rx="6" fill="#e06a1c"/><path d="M0 200l34 -16v14l-30 12z" fill="#c25410"/>' +
+      (drag ? '<path d="M-20 140l-12 10 12 10M20 140l12 10-12 10" fill="none" stroke="#17171a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>' : '') + '</g>'; }
     if (G.st === 'vein') G.spots.forEach(function (id, i) { var q = spot[id]; s += '<g data-a="feel" data-v="' + id + '" style="cursor:pointer"><circle cx="' + q[0] + '" cy="' + Y(q[1]) + '" r="17" fill="' + (G.vein === id ? '#f2c94c' : '#fff') + '" stroke="#17171a" stroke-width="2"/><text x="' + q[0] + '" y="' + (Y(q[1]) + 6) + '" text-anchor="middle" font-size="17" font-weight="800" fill="#17171a">' + 'ABCD'[i] + '</text></g>'; });
     if (G.st === 'dry') s += '<circle cx="470" cy="' + Y(196) + '" r="34" fill="#fff" opacity="' + (G.wet > 0 ? 0.5 : 0.12) + '"/>';
     if ((G.st === 'fill' || G.st === 'out') && !G.out) s += '<g>' + '<path d="M470 ' + Y(196) + 'L520 ' + (Y(196) - 5) + '" stroke="#e3e5e8" stroke-width="4"/><rect x="518" y="' + (Y(196) - 14) + '" width="20" height="16" fill="#2f8f55"/><rect x="538" y="' + (Y(196) - 21) + '" width="92" height="30" rx="4" fill="#c9d6e2" stroke="#6b6b72"/></g>';
@@ -349,11 +359,26 @@ app.addEventListener('pointerdown', function (e) { if (e.target.id === 'adv') { 
 ['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, release); }); addEventListener('blur', release);
 app.addEventListener('keydown', function (e) { if (e.target.id === 'adv' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); G.key = true; press(); } });
 addEventListener('keyup', function (e) { if (G) G.key = false; if (hold) { e.preventDefault(); release(e); } });
-app.addEventListener('contextmenu', function (e) { if (e.target.id === 'adv') e.preventDefault(); });
+// Drag the tourniquet along the arm. The band stays under the pointer.
+var tqDrag = null;
+function armX(e) { var v = $('#view svg'), m = v.getScreenCTM(); return (e.clientX - m.e) / m.a; }
+app.addEventListener('pointerdown', function (e) {
+  if (!G || G.st !== 'tie' || e.button || !e.target.closest('#tqb')) return;
+  e.preventDefault(); var b = $('#tqb'); b.focus({ preventScroll: true }); b.classList.add('on'); tqDrag = { id: e.pointerId, off: armX(e) - (SITE - G.pos / 10 * INCH) };
+});
+addEventListener('pointermove', function (e) { if (tqDrag && tqDrag.id === e.pointerId && G && G.st === 'tie') moveTq((SITE - armX(e) + tqDrag.off) / INCH * 10); });
+['pointerup', 'pointercancel'].forEach(function (n) { addEventListener(n, function (e) { if (!tqDrag || tqDrag.id !== e.pointerId) return; tqDrag = null; var b = $('#tqb'); if (b) b.classList.remove('on'); }); });
+// Without this, a touch screen treats the drag as a scroll and cuts it off.
+app.addEventListener('touchstart', function (e) { if (e.target.closest('.grab')) e.preventDefault(); }, { passive: false });
+// Arrow keys move the band the way they point, wherever the focus is on this step.
+addEventListener('keydown', function (e) {
+  if (!G || G.st !== 'tie' || e.ctrlKey || e.altKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  var d = { ArrowLeft: 2, ArrowRight: -2 }[e.key]; if (d) { e.preventDefault(); moveTq(G.pos + d); }
+});
+app.addEventListener('contextmenu', function (e) { if (e.target.id === 'adv' || e.target.closest('.grab')) e.preventDefault(); });
 app.addEventListener('input', function (e) {
   var t = e.target;
-  if (t.id === 'rt') { G.pos = +t.value; t.setAttribute('aria-valuetext', 'about ' + (G.pos / 10).toFixed(1) + ' inches'); $('#tqb').setAttribute('transform', 'translate(' + (SITE - G.pos / 10 * INCH).toFixed(1) + ' 0)'); }
-  else if (t.id === 'ra') { G.angle = +t.value; t.setAttribute('aria-valuetext', G.angle + ' degrees'); drawNeedle(); }
+  if (t.id === 'ra') { G.angle = +t.value; t.setAttribute('aria-valuetext', G.angle + ' degrees'); drawNeedle(); }
 });
 app.addEventListener('change', function (e) {
   if (e.target.id === 'ut') { var d = load(); d.untimed = e.target.checked; store(d); }
