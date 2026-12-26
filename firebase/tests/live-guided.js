@@ -78,6 +78,7 @@ async function student(name, role) {
   const nppTxt = txt(FD, '#a_npp'); const m = nppTxt.match(/signed (\d\d)\/(\d\d)\/(\d{4})/);
   const ageDays = m ? (Date.now() - new Date(+m[3], +m[1] - 1, +m[2])) / 864e5 : -1;
   check('privacy notice shows an on-file date and today', m && /Today is/.test(nppTxt), nppTxt);
+  check('returning patient gets no welcome packet prompt', !FD.d.querySelector('#a_packet'));
   await fill(FD, '#f_npp', ageDays > 365 ? 'signed' : 'current');
   await next(FD); await click(FD, '[data-f=consent]');
   // Clicking a tab directly, then going back with the workflow
@@ -184,7 +185,14 @@ async function student(name, role) {
   await next(FD);
   check('new patient visit history says no earlier visits', /no earlier visits/.test(txt(FD, '#a_ident')));
   await next(FD); check('new patient contact step says only name and DOB on file', /Get contact information/.test(txt(FD, '#prompt h2')) && FD.d.querySelector('#f_addr').value === '');
-  await click(FD, '[data-tab=forms]'); check('new patient privacy notice: none on file', /none \(new patient\)/.test(txt(FD, '#a_npp')));
+  await click(FD, '[data-tab=forms]'); check('no welcome packet prompt until the patient is marked new', !FD.d.querySelector('#a_packet'));
+  await click(FD, '[data-tab=demo]'); await fill(FD, '#f_ptType', 'new'); await click(FD, '[data-tab=forms]');
+  check('new patient gets the welcome packet prompt', /Has the patient completed/.test(txt(FD, '#a_packet')) && /Welcome packet/.test(txt(FD, '#flow')), txt(FD, '#flow'));
+  await click(FD, '[data-step="8"]'); await click(FD, '[data-tab=demo]'); await fill(FD, '#f_ptType', 'returning'); await click(FD, '[data-tab=forms]');
+  check('changing the type on the last step keeps the student on the last step', !!FD.d.querySelector('#hand') && /Step 8 of 8/.test(txt(FD, '#prompt')), txt(FD, '#prompt'));
+  await click(FD, '[data-tab=demo]'); await fill(FD, '#f_ptType', 'new'); await click(FD, '[data-tab=forms]'); await click(FD, '[data-f=packet]');
+  check('the packet step is marked done', /Done: Welcome packet/.test(txt(FD, '#prompt')) || FD.d.querySelector('[data-step="5"]').className.includes('ok'));
+  check('new patient privacy notice: none on file', /none \(new patient\)/.test(txt(FD, '#a_npp')));
 
   console.log('Rules stand-in denied:', JSON.stringify(SHARED.denied || []));
   console.log('Page errors:', JSON.stringify(errs));
