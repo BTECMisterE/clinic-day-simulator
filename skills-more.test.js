@@ -43,6 +43,11 @@ const NOTES = { 'Skin prep for a procedure': 'Prepped left forearm for mole remo
     const R = await p.evaluate(() => JSON.parse(localStorage.getItem('clinicday1')).res[0]), row = re => (R.find(x => re.test(x.s)) || {}).ok; check('an unsafe choice, missing steps and a missed report are marked', row(/unsafe/) === false && row(/^Completed all/) === false && row(/^Told Dr\. Patel/) === false, JSON.stringify(R.map(x => [x.s.slice(0, 40), x.ok])));
     check('the review names the book page', /Hartman pp\. 179/.test(await p.textContent('#rl'))); await p.context().close(); }
 
+  { // The walker and cane teach the weaker leg first, and the review says how the AMCA guide words it.
+    const p = await open(), w = OLD + MORE.findIndex(q => q.n === 'Walking with a walker'); await start(p, [19, w, 0]); const notes = {};
+    for (let i = 0; i < 3; i++) { await p.click('#fin'); notes[await p.textContent('#rh')] = /AMCA exam: .*stronger leg.*weaker leg first/.test(await p.textContent('#rl')); if (SHOTS && /cane/.test(await p.textContent('#rh'))) await p.screenshot({ path: path.join(SHOTS, 'gait-note.png'), fullPage: true }); await p.click('#nx'); }
+    check('only the cane and walker reviews have the exam note', Object.entries(notes).every(([k, v]) => v === /cane|walker/i.test(k)) && Object.keys(notes).length === 3, JSON.stringify(notes)); await p.context().close(); }
+
   { // The picker: headings, search, count.
     const p = await open(); await p.click('[data-set=pick]'); check('every skill is in the list once', await p.locator('#skp input[type=checkbox]').count() === OLD + MORE.length); await p.fill('#skq', 'crutch'); check('search narrows the list', await p.locator('#skp label:visible:has(input[type=checkbox])').count() === 1); await p.check('#skp input[type=checkbox]:visible'); await p.fill('#skq', 'zzz'); check('search with no match says so', /No skill matches/.test(await p.textContent('#skn')));
     await p.press('#skq', 'Enter'); check('Enter in the search box does not start', await p.isVisible('#skq')); await p.fill('#skq', ''); check('the count is shown', /1 of 8/.test(await p.textContent('#skn'))); if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'picker.png') }); await p.context().close();

@@ -2,6 +2,7 @@
 // fields are the same as there: n name, c chapter, sup supplies, no extra supplies, st steps in order (an inner list can
 // go in any order), x unsafe choices with the reason, f results to chart, tool instruments, note words the chart note needs,
 // patient:0 for a skill shown to a coworker.
+// tip a note shown with the review.
 // Only used here: pg book pages, a AMCA category id, grp heading in the skills list, ord the order as Dr. Patel writes it,
 // baby:1 the patient is an infant, v extra readings for this patient, visit:1 can come up in One patient visit.
 // Add new skills at the END. Saved shifts point to skills by position. The whole list has to stay under 98 (rooming is S98).
@@ -16,6 +17,9 @@ var VIT = 'Vital signs and measurements', INF = 'Infection control and sterile w
 window.SK_GROUPS = [VIT, INF, EXAM, MOVE, LAB, MED, SOS];
 // Headings for the skills that are written in index.html, by position there.
 window.SK_OLD = function (i) { return i < 12 ? VIT : [17, 18, 20, 21, 22, 23].indexOf(i) >= 0 ? INF : i === 19 ? MOVE : i === 28 || i === 29 || i === 31 ? LAB : i === 30 ? MED : EXAM; };
+
+// Shown with the review of a skill that has it as tip. Ken decided on weaker leg first (Dec 26, 2026).
+window.SK_GAIT = 'On the AMCA exam: the study guide (3.5.11) says to start with the stronger leg. In class and at work, move the weaker leg first, as the textbook says.';
 
 window.SK_MORE = [
 // ---- vital signs and measurements ----
@@ -81,7 +85,7 @@ window.SK_MORE = [
   st: [H1, ID, 'Give privacy to uncover the arm', 'Clean each site with alcohol', 'Let the sites air-dry', 'Watch the patient while the provider tests the muscles', 'Put a bandage on each site', H2],
   x: [['Say, “You won’t feel a thing.”', 'The wires go into the muscle. Be honest that it can be uncomfortable.'], ['Place the wires in the muscle yourself', 'The provider does that. It is outside an MA’s scope.']], f: [], tool: [], note: ['emg|electromyo|muscle', 'tolerat|bandage|site'] },
 // ---- moving, heat, cold and wraps ----
-{ n: 'Walking with a walker', c: 15, pg: '229–231', a: '3.05', grp: MOVE, visit: 1, sup: ['Walker with rubber tips', 'Transfer belt', 'Nonskid shoes'], no: ['Crutches', 'Goniometer', 'Elastic bandage'],
+{ n: 'Walking with a walker', tip: window.SK_GAIT, c: 15, pg: '229–231', a: '3.05', grp: MOVE, visit: 1, sup: ['Walker with rubber tips', 'Transfer belt', 'Nonskid shoes'], no: ['Crutches', 'Goniometer', 'Elastic bandage'],
   st: [H1, ID, 'Check the tips, the handles and the height', 'Put the transfer belt on over the clothing', 'Help the patient stand and hold the walker with both hands', 'Have the patient move the walker about 6 inches ahead, all four feet on the floor', 'Have the patient step the weaker leg up to the walker', 'Have the patient bring the stronger leg forward', 'Walk slightly behind, on the weaker side', 'Help the patient sit, take off the belt and ask about pain or dizziness', H2],
   x: [['Tell the patient to look down at their feet', 'Looking ahead helps balance and shows what is in the way.'], ['Let the patient step past the front of the walker', 'Feet never go ahead of the walker. The patient could tip.']], f: [], tool: [], note: ['walker', 'walk|ambulat|\\bfeet\\b|\\bft\\b'] },
 { n: 'Fitting and using crutches', c: 15, pg: '229–231', a: '3.05', grp: MOVE, visit: 1, ord: 'Fit crutches and teach the three-point gait. No weight on the left leg', sup: ['Crutches with rubber tips', 'Transfer belt', 'Nonskid shoes'], no: ['Cane with a rubber tip', 'Wheelchair scale', 'Heating pad'],
