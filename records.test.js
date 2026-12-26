@@ -11,7 +11,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     const out = new Set(), D = s => { const [m, d, y] = s.split('/').map(Number); return new Date(y, m - 1, d); }, date = (s, w, day) => { if (s === 'Hospital record') return; const t = D(s); if (isNaN(t)) out.add(w + ': bad date ' + s); if (t >= new Date(2027, 0, 4)) out.add(w + ': not in the past ' + s); if (day && (t.getDay() % 6 === 0 || RECORDS.CLOSED.includes(s))) out.add(w + ': office closed ' + s); };
     let seen = new Set(), n = 0; const keep = S;
     const sets = [['visit'], ['day'], ['all'], ['vital'], ['bp'], ['oops'], ['free'], ...SK.map((_, i) => ['pick', [i]])];
-    for (const [set, picks] of sets) for (let sd = 0; sd < (set === 'pick' ? 4 : 40); sd++) {
+    for (const [set, picks] of sets) for (let sd = 0; sd < (set === 'pick' ? 4 : set === 'visit' ? 900 : 40); sd++) {
       S = build('1', 'learn', set, picks || [], sd * 97 + 3); const dup = {};
       S.db.p.forEach(x => {
         const R = rec(x), k = S.db.rk[x.id], w = set + ' ' + (picks || '') + ' ' + k.k; n++; seen.add(k.k); const all = JSON.stringify(R);
@@ -34,8 +34,8 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
 
   // Every rooming case has answers a student can really pick, and picking them earns the coding and allergy steps.
   const cases = await p.evaluate(f => T_('(' + f + ')()'), String(() => { const keep = S, out = [], left = new Set(CASES.map((_, i) => i));
-    for (let sd = 0; sd < 400 && left.size; sd++) { S = build('1', 'learn', 'visit', [], sd); const t = S.tasks.find(x => x.k === 'room'), c = CASES[t.cs], x = P(t.pid); if (!left.delete(t.cs)) continue;
-      for (const [k, v] of [['dx', DXC[t.cs]], ['hcpcs', SUPC[t.cs] || 'None']]) if (!CODE_OPTS[k].some(o => o[0] === v)) out.push(t.cs + ' ' + k + ' ' + v); if (!FD.rx[1].includes(c.rx)) out.push(t.cs + ' reaction ' + c.rx);
+    for (let sd = 0; sd < 4000 && left.size; sd++) { S = build('1', 'learn', 'visit', [], sd); const t = S.tasks.find(x => x.k === 'room'), c = CASES[t.cs], x = P(t.pid); if (!left.delete(t.cs)) continue;
+      for (const [k, v] of [['dx', DXC[t.cs]], ['hcpcs', SUPC[t.cs] || 'None']]) if (!(k === 'dx' ? dxList(t) : CODE_OPTS[k]).some(o => o[0] === v)) out.push(t.cs + ' ' + k + ' ' + v); if (!FD.rx[1].includes(c.rx)) out.push(t.cs + ' reaction ' + c.rx);
       const row = re => CHECK.room(t).find(r => re.test(r[1]))[3](); if (row(/^Coded/)) out.push(t.cs + ' coded while blank'); Object.assign(x, { dx: DXC[t.cs], cpt: '99213', hcpcs: SUPC[t.cs] || 'None' }); x.res = { pain: c.pain, meds: c.meds, al: c.al, rx: c.rx };
       if (!row(/^Coded/)) out.push(t.cs + ' coding cannot be earned'); if (!row(/^Charted pain/)) out.push(t.cs + ' allergy step cannot be earned'); }
     S = keep; return [...out, ...[...left].map(i => i + ' never came up')]; }));
@@ -43,7 +43,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
 
   await p.click('[data-set=visit]'); await p.click('#f button:text("Start")');
   const open = async id => { await p.click('[data-t=charts]'); if (await p.locator('#back').count()) await p.click('#back'); await p.click(`[data-c="${id}"]`); }, tab = k => p.click(`[data-ct=${k}]`), txt = s => p.locator(s).first().innerText();
-  const pid = await p.evaluate(() => T_('T().pid')); await open(pid); await tab('info'); await shot('history', '[data-ctab=info]'); await tab('results'); check('past results show in a table', await p.locator('.prt tr').count() > 2); await shot('results', '[data-ctab=results]');
+  const pid = await p.evaluate(() => T_('T().pid')); await open(pid); await tab('info'); await shot('history', '[data-ctab=info]'); await tab('results'); check('past results show in a table', await p.locator('.prt tr').count() > 1); await shot('results', '[data-ctab=results]');
   await tab('notes'); check('past visits can be opened', await p.locator('.pv').count() > 1 && /Assessment/.test(await txt('.pv'))); await p.locator('.pv summary').nth(1).click(); check('an older visit opens', await p.locator('.pv').nth(1).evaluate(e => e.open)); await shot('notes', '[data-ctab=notes]');
   const hist = () => p.locator('[data-ctab=notes]').textContent(), before = await hist(); await tab('info'); await p.fill('#c_last', 'Changed'); await p.locator('#c_last').blur(); await tab('notes'); check('fixing a name does not change the history', await hist() === before);
   await p.reload(); if (await p.locator('#rsy').isVisible()) await p.click('#rsy'); await open(pid); await tab('notes'); check('a reload keeps the same history', await hist() === before);

@@ -102,7 +102,7 @@ var BASE = [
   r: [['12/09/2025', 'Creatinine', '0.9 mg/dL', '0.6 to 1.3', ''], ['12/09/2025', 'LDL cholesterol', '122 mg/dL', 'Under 100', 'High'], ['12/09/2025', 'EKG', 'Normal sinus rhythm', 'Normal sinus rhythm', ''], ['07/21/2026', 'Potassium', '4.1 mEq/L', '3.5 to 5.0', '']],
   c: [['01/14/2026', 'Patient', 'Self', 'Side effect from a new medicine', 'Sent to Dr. Patel', 'Dr. Patel moved the visit up to 01/20/2026. Patient told to come in sooner if there is any swelling or trouble breathing.'], ['@fam', '07/27/2026', 'Blood pressure results']], f: [] },
 
-// The rest are for patients seen for other reasons.
+// The rest are for patients seen for other reasons. The histories for the later rooming cases are in rooming.js and join this list below.
 { id: 'cad', age: [55, 78], pmh: 'Coronary artery disease, hypertension, high cholesterol', psh: 'Coronary stent (2023)', all: 'No known drug allergies', fam: 'Father with heart disease', meds: 'Metoprolol 25 mg twice daily, atorvastatin 40 mg nightly, aspirin 81 mg daily, nitroglycerin 0.4 mg as needed', soc: { tob: 'former', alc: 'none', ad: 'Yes', poa: 'named' },
   v: [['11/06/2025', 'Follow-up', 'Heart medicines', 'BP 126/76, pulse 62, temp 98.2', 'No chest pain since the stent. Walks a mile a day.', 'Heart regular. No swelling.', 'Coronary artery disease, stable.', 'Continue all medicines. Health care agent is {fam}, named in the forms on file.'],
     ['05/14/2026', 'Physical', 'Yearly physical', 'BP 124/74, pulse 60, temp 98.4', 'Some tightness when shoveling in February. None since.', 'Heart regular. Lungs clear.', 'Coronary artery disease.', 'Refer to cardiology. Call 911 for chest pain that does not stop.']],
@@ -142,6 +142,9 @@ var BASE = [
   v: [['11/17/2026', 'New patient', 'First visit, moved from out of state', 'BP 122/78, pulse 72, temp 98.4', 'Moved to Bristol in October. No concerns today.', 'Normal exam.', 'Healthy adult, new to the practice.', 'Signed a release for old records. Yearly physical when they arrive.']],
   r: [], c: [['12/08/2026', 'Former doctor’s office', 'Records department', 'Records request', 'Took a message', 'They have the signed release. Records should arrive in about 30 days. Check again in January.']], f: [], none: 'No results on file. Old records were requested 11/17/2026 and have not arrived.' }
 ];
+// The history for rooming case number n: the first 12 are at the top of BASE, the rest are in rooming.js.
+var ROOMS = BASE.slice(0, 12).concat(window.ROOMING.BASE), roomRec = function (n) { return ROOMS[n]; };
+BASE = BASE.concat(window.ROOMING.BASE);
 // WHY: the visit behind an order dated December 18, 2026, so the chart explains the procedure. First match on the skill's name.
 //  [skill, reason, added history, what the patient said, exam, assessment, extra result]
 var WHY = [
@@ -197,11 +200,11 @@ function hash(p) { var s = p.id + '|' + p.first + p.last + p.dob, h = 7, i; for 
 // k: record, w: the skill ordered December 18, n: when to come back, h: a number for small choices, s: sex, a: age, o: the parent.
 function assign(ps, tasks, skill) {
   var out = {}, put = function (p, k, o) { out[p.id] = Object.assign({ k: k, h: hash(p), s: FEM.indexOf(p.first) >= 0 ? 'F' : 'M', a: ageOf(p) }, o || {}); };
-  var auto = function (p, not) { var a = ageOf(p), f = FEM.indexOf(p.first) >= 0; if (a < 2) return 'baby'; not = not.concat(ps.filter(function (q) { return out[q.id] && q.first === p.first && q.last === p.last; }).map(function (q) { return out[q.id].k; })); var L = BASE.filter(function (b) { return a >= b.age[0] && a <= b.age[1] && (!b.fem || f) && not.indexOf(b.id) < 0; }); return L[hash(p) % L.length].id; };
+  var auto = function (p, not) { var a = ageOf(p), f = FEM.indexOf(p.first) >= 0; if (a < 2) return 'baby'; not = not.concat(ps.filter(function (q) { return out[q.id] && q.first === p.first && q.last === p.last; }).map(function (q) { return out[q.id].k; })); var L = BASE.filter(function (b) { return a >= b.age[0] && a <= b.age[1] && (!b.fem || f) && (!b.male || !f) && !b.only && not.indexOf(b.id) < 0; }); return L[hash(p) % L.length].id; };
   var P = function (id) { return ps.filter(function (p) { return p.id === id && !p.nw; })[0]; };
   tasks.forEach(function (t) {
     var p = P(t.pid), o = {}, k = ''; if (!p) return; var had = out[p.id];
-    if (t.k === 'room') { k = BASE[t.cs].id; if (BASE[t.cs].fem) o.s = 'F'; }
+    if (t.k === 'room') { k = roomRec(t.cs).id; if (roomRec(t.cs).fem) o.s = 'F'; }
     if (t.k === 'sk') {
       var n = skill(t.sk); if (ageOf(p) < 2) k = 'baby'; else {
         if (t.ord) o.w = n; if (/Pap|Vaginal/.test(n)) o.s = 'F';
@@ -273,5 +276,5 @@ function calls(R, esc) {
   return '<h3 style="margin-top:14px">Earlier calls</h3>' + R.c.map(function (x) { return '<div class="note"><b>' + esc(x[0]) + ': ' + esc(x[1]) + ' (' + esc(x[2]) + ')</b><br>Asked about: ' + esc(x[3]) + '<br>' + (x.length > 6 ? 'Authorized: ' + (x[6] ? 'Yes' : 'No') + '. ' : '') + 'Done: ' + esc(x[4]) + '.<br>' + esc(x[5]) + '</div>'; }).join('');
 }
 if (window.document && document.head) { var css = document.createElement('style'); css.textContent = '.pv{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0}.pv summary{cursor:pointer;min-height:28px}.pv p{margin-top:6px}.prt{width:100%;border-collapse:collapse;margin:8px 0}.prt td,.prt th{vertical-align:top;text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--line);overflow-wrap:normal}'; document.head.appendChild(css); }
-return { BASE: BASE, WHY: WHY, CLOSED: CLOSED, assign: assign, get: get, results: results, visits: visits, referrals: referrals, calls: calls };
+return { BASE: BASE, room: roomRec, WHY: WHY, CLOSED: CLOSED, assign: assign, get: get, results: results, visits: visits, referrals: referrals, calls: calls };
 })();
