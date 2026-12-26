@@ -45,7 +45,7 @@ const NOTES = { 'Skin prep for a procedure': 'Prepped left forearm for mole remo
 
   { // The walker and cane teach the weaker leg first, and the review says how the AMCA guide words it.
     const p = await open(), w = OLD + MORE.findIndex(q => q.n === 'Walking with a walker'); await start(p, [19, w, 0]); const notes = {};
-    for (let i = 0; i < 3; i++) { await p.click('#fin'); notes[await p.textContent('#rh')] = /AMCA exam: .*stronger leg.*weaker leg first/.test(await p.textContent('#rl')); if (SHOTS && !i) await p.screenshot({ path: path.join(SHOTS, 'gait-note.png'), fullPage: true }); await p.click('#nx'); }
+    for (let i = 0; i < 3; i++) { await p.click('#fin'); notes[await p.textContent('#rh')] = /AMCA exam: .*stronger leg.*weaker leg first/.test(await p.textContent('#rl')); if (SHOTS && /cane/.test(await p.textContent('#rh'))) await p.screenshot({ path: path.join(SHOTS, 'gait-note.png'), fullPage: true }); await p.click('#nx'); }
     check('only the cane and walker reviews have the exam note', Object.entries(notes).every(([k, v]) => v === /cane|walker/i.test(k)) && Object.keys(notes).length === 3, JSON.stringify(notes)); await p.context().close(); }
 
   { // The picker: headings, search, count.
