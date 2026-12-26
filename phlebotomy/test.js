@@ -26,10 +26,13 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
     if (o.bad) { await tap(p, 'arm', pt.bad); check('unsafe arm is refused', /Careful/.test(await txt(p))); } await tap(p, 'arm', pt.bad === 'left' ? 'right' : 'left');
     await shot(p, 'draw-tubes'); for (const t of pt.tests) await tap(p, 'tsel', t[1]); await tap(p, 'tok');
     await setTq(p, o); await shot(p, 'draw-tie-' + (pt.bad === 'left' ? 'right' : 'left')); await tap(p, 'tie');
-    if (o.bad) { await p.click('.opts [data-v=ar]'); await tap(p, 'use'); check('artery is refused', /artery/.test(await txt(p))); }
-    await p.click('.opts [data-v=mc]'); await shot(p, 'draw-vein'); await tap(p, 'use'); await tap(p, 'clean', 'ok'); await p.waitForFunction(() => document.querySelector('#wet').dataset.d); await tap(p, 'dry', 'go');
+    const right = pt.bad === 'left', press = async (x, y) => { const q = await p.evaluate(([x, y]) => { const m = document.querySelector('#view svg').getScreenCTM(); return [m.e + x * m.a, m.f + y * m.d]; }, [x, right ? 400 - y : y]); await p.mouse.click(q[0], q[1]); };
+    check('no draw site is marked before the student feels for one', !await p.locator('#view svg text, #view svg circle, [data-a=use]').count()); await shot(p, 'draw-ask');
+    if (o.bad) { await press(520, 229); check('the artery beats', /beats/.test(await txt(p))); await tap(p, 'use'); check('artery is refused', /artery/.test(await txt(p))); }
+    if (o.key) { await p.keyboard.press('ArrowUp'); check('soft tissue has no vein', /no vein right here/.test(await txt(p))); for (let i = 0; i < 6 && !/does not roll/.test(await txt(p)); i++) await p.keyboard.press(right ? 'ArrowDown' : 'ArrowUp'); check('arrow keys find the vein', /does not roll/.test(await txt(p))); } else await press(480, 193);
+    await shot(p, 'draw-vein'); await tap(p, 'use'); await tap(p, 'clean', 'ok'); await p.waitForFunction(() => document.querySelector('#wet').dataset.d); await tap(p, 'dry', 'go');
     if (o.bad) { await tap(p, 'ins'); check('steep needle and bevel down are caught', /Too steep/.test(await txt(p)) && /bevel up/.test(await txt(p))); }
-    await tap(p, 'bev'); await p.fill('#ra', '22'); await shot(p, 'draw-angle'); await tap(p, 'ins'); const h = p.locator('#adv');
+    await p.fill('#ra', '22'); await shot(p, 'draw-bevel-down'); await tap(p, 'bev'); await shot(p, 'draw-angle'); await tap(p, 'ins'); const h = p.locator('#adv');
     if (o.bad) { await h.hover(); await p.mouse.down(); await p.waitForFunction(() => /Through the vein/.test(document.body.textContent), null, { timeout: 9000 }); await p.mouse.up(); check('going through the vein is caught', true); }
     if (o.key) { await h.focus(); await p.keyboard.down(' '); await p.waitForTimeout(2600); await shot(p, 'draw-flash'); await p.keyboard.up(' '); } else { await h.hover(); await p.mouse.down(); await p.waitForFunction(() => /Flash/.test(document.body.textContent)); await p.waitForTimeout(150); await shot(p, 'draw-flash'); await p.mouse.up(); }
     const order = ['cult', 'blue', 'red', 'gold', 'green', 'lav', 'gray'].filter(k => pt.tests.some(t => t[1] === k)), n = { blue: 4, gold: 5 };
