@@ -32,6 +32,15 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
   }));
   check('every record in ' + bad[0] + ' charts is complete, dated on open days and fits its patient', !bad[1].length, bad[1].slice(0, 12).join('\n   '));
 
+  // Every rooming case has answers a student can really pick, and picking them earns the coding and allergy steps.
+  const cases = await p.evaluate(f => T_('(' + f + ')()'), String(() => { const keep = S, out = [], left = new Set(CASES.map((_, i) => i));
+    for (let sd = 0; sd < 400 && left.size; sd++) { S = build('1', 'learn', 'visit', [], sd); const t = S.tasks.find(x => x.k === 'room'), c = CASES[t.cs], x = P(t.pid); if (!left.delete(t.cs)) continue;
+      for (const [k, v] of [['dx', DXC[t.cs]], ['hcpcs', SUPC[t.cs] || 'None']]) if (!CODE_OPTS[k].some(o => o[0] === v)) out.push(t.cs + ' ' + k + ' ' + v); if (!FD.rx[1].includes(c.rx)) out.push(t.cs + ' reaction ' + c.rx);
+      const row = re => CHECK.room(t).find(r => re.test(r[1]))[3](); if (row(/^Coded/)) out.push(t.cs + ' coded while blank'); Object.assign(x, { dx: DXC[t.cs], cpt: '99213', hcpcs: SUPC[t.cs] || 'None' }); x.res = { pain: c.pain, meds: c.meds, al: c.al, rx: c.rx };
+      if (!row(/^Coded/)) out.push(t.cs + ' coding cannot be earned'); if (!row(/^Charted pain/)) out.push(t.cs + ' allergy step cannot be earned'); }
+    S = keep; return [...out, ...[...left].map(i => i + ' never came up')]; }));
+  check('all rooming cases can earn the coding and allergy steps', !cases.length, cases.join(', '));
+
   await p.click('[data-set=visit]'); await p.click('#f button:text("Start")');
   const open = async id => { await p.click('[data-t=charts]'); if (await p.locator('#back').count()) await p.click('#back'); await p.click(`[data-c="${id}"]`); }, tab = k => p.click(`[data-ct=${k}]`), txt = s => p.locator(s).first().innerText();
   const pid = await p.evaluate(() => T_('T().pid')); await open(pid); await tab('info'); await shot('history', '[data-ctab=info]'); await tab('results'); check('past results show in a table', await p.locator('.prt tr').count() > 2); await shot('results', '[data-ctab=results]');
