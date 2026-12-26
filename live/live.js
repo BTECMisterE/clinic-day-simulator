@@ -454,7 +454,7 @@
     var out = '', ci = v.checkin, ro = v.rooming, pr = v.provider, ow = v.orderwork, co = v.checkout;
     var ch = v.chart || {};
     out += '<dl class="sum"><dt>On file</dt><dd>' + (ch.plan ? esc([ch.phone, ch.addr, ch.plan + (ch.member ? ' ' + ch.member : '')].filter(Boolean).join(' · ')) : 'New patient: name and date of birth only.') + '</dd>';
-    if (ci) out += '<dt>Check-in' + by(ci) + '</dt><dd>' + esc([ci.first ? ci.first + ' ' + (ci.last || '') + ', born ' + (ci.dob || '?') : '', ci.phone, ci.addr, ci.plan + ' ' + (ci.member || ''), ci.copay !== undefined && ci.copay !== '' ? 'Paid $' + ci.copay : '', ci.ptType ? (ci.ptType === 'new' ? 'New patient' : 'Returning patient') : '', ci.npp === 'signed' ? 'Privacy notice signed today' : ci.npp === 'current' ? 'Privacy notice on file' : '', ci.consent ? 'Consent signed' : ''].filter(Boolean).join(' · ')) + '</dd>';
+    if (ci) out += '<dt>Check-in' + by(ci) + '</dt><dd>' + esc([ci.first ? ci.first + ' ' + (ci.last || '') + ', born ' + (ci.dob || '?') : '', ci.phone, ci.addr, ci.plan + ' ' + (ci.member || ''), ci.copay !== undefined && ci.copay !== '' ? 'Paid $' + ci.copay : '', ci.ptType ? (ci.ptType === 'new' ? 'New patient' : 'Returning patient') : '', ci.npp === 'signed' ? 'Privacy notice signed today' : ci.npp === 'current' ? 'Privacy notice on file' : '', ci.consent ? 'Consent signed' : '', ci.packet ? 'Welcome packet complete' : ''].filter(Boolean).join(' · ')) + '</dd>';
     if (ro) out += '<dt>Rooming' + by(ro) + '</dt><dd>' + esc(ro.cc || '') + '<br>Allergies: ' + esc(ro.allergy || '-') + ' · Meds: ' + esc(ro.meds || '-') + '<br>T ' + esc(ro.temp || '-') + ' · P ' + esc(ro.pulse || '-') + ' · R ' + esc(ro.resp || '-') + ' · BP ' + esc((ro.sys || '-') + '/' + (ro.dia || '-')) + ' · SpO2 ' + esc(ro.spo2 || '-') + ' · Wt ' + esc(ro.wt || '-') + ' · Pain ' + esc(ro.pain || '-') + (ro.flags && ro.flags.length ? '<br><b class="flag">Flagged for Dr. Patel: ' + esc(ro.flags.join(', ')) + '</b>' : '') + '</dd>';
     if (pr) out += '<dt>Dr. Patel' + (pr.auto ? ' (auto-filled)' : '') + '</dt><dd>Diagnosis: ' + esc(dxName(pr.dx)) + ' (' + esc(pr.dx || '') + ')<br>Visit level: ' + esc(pr.em || '-') + ' ' + esc(((L.EM.find(function (e) { return e[0] === pr.em; }) || [])[1]) || '') + '<br>' + esc(pr.note || '') + '<br>Orders: ' + esc(((pr.orders || []).map(function (k) { return L.ORDERS[k].name; }).join(', ')) || 'none in office') + '<br>Referral: ' + esc(pr.referral || 'None') + ' · Follow-up: ' + esc(pr.follow || '-') + '</dd>';
     if (ow) out += '<dt>Orders done' + by(ow) + '</dt><dd>' + esc(Object.keys(ow.res || {}).map(function (k) { return L.ORDERS[k].name + ': ' + ow.res[k]; }).join(' · ')) + '</dd>';
@@ -557,7 +557,7 @@
           [d.copay !== undefined && d.copay !== '' && Number(d.copay) === cop, 'Collected the right copay: $' + cop],
           [!!d.scan && asked('card'), 'Asked for and scanned the ID and insurance card'],
           [d.npp === (h.due ? 'signed' : 'current'), h.due ? 'Had the patient sign the privacy notice acknowledgment (' + (isNew ? 'new patient' : 'last signed ' + h.npp + ', over a year ago') + ')' : 'Kept the privacy notice on file (signed ' + h.npp + ', within the last year)'],
-          [!!d.consent, 'Consent to treat signed']];
+          [!!d.consent, 'Consent to treat signed']].concat(isNew ? [[!!d.packet, 'Checked that the new patient completed the welcome packet']] : []);
       }
       handOn(items && score(items), 'arrived');
     }
@@ -634,9 +634,12 @@
         { k: 'contact', t: live ? 'Get contact information' : 'Update contact information', tab: 'demo', area: 'contact', asks: ['chg'], say: live ? 'Only the name and date of birth are on file. Ask for the phone number and home address and type them in.' : 'Ask if their address, phone number or insurance changed since the last visit. Fix anything that changed.', done: function () { return asked('chg') && !blank('phone') && !blank('addr'); } },
         { k: 'card', t: 'Insurance and photo ID', tab: 'ins', area: 'card', asks: ['card'], say: 'Ask for a photo ID and the insurance card. Make the plan and member ID match the card, then scan the ID and both sides of the card.', done: function () { return asked('card') && !blank('plan') && (d.plan === 'Self-pay' || !blank('member')) && !!d.scan; } },
         { k: 'pay', t: 'Collect the copay', tab: 'ins', area: 'pay', say: 'The copay is printed on the insurance card. A self-pay patient pays the office visit fee. Collect it and record how they paid.', done: function () { return !blank('copay') && !blank('payby'); } },
+      ].concat(d.ptType === 'new' ? [
+        { k: 'packet', t: 'Welcome packet', tab: 'forms', area: 'packet', say: 'This is a new patient. Make sure they have completed the whole welcome packet: registration form, health history form, privacy notice, and consent to treat. Look for blank lines and missing signatures.', done: function () { return !!d.packet; } }
+      ] : [], [
         { k: 'npp', t: 'Privacy notice', tab: 'forms', area: 'npp', say: 'Find the date the patient last signed the Notice of Privacy Practices acknowledgment. New patients sign it. Returning patients sign again when it was signed more than a year ago.', done: function () { return !blank('npp'); } },
         { k: 'consent', t: 'Consent to treat', tab: 'forms', area: 'consent', say: 'Have the patient read and sign the consent to treat and financial agreement.', done: function () { return !!d.consent; } },
-        endStep('Mark arrived', 'Mark arrived and send to the waiting room')];
+        endStep('Mark arrived', 'Mark arrived and send to the waiting room')]);
     },
     arrived: function () {
       return [
@@ -670,18 +673,24 @@
   // The teacher can turn the workflow list and step prompts off from the teacher bar. It is on unless turned off.
   function flowOn() { return !st.clinic || st.clinic.workflow !== false; }
   function guided(stage) { return !st.readOnly && !st.teacher && !!STEPS[stage]; }
-  function stepList() { var v = st.visits[st.open]; return v ? STEPS[st.openStage](v) : []; }
+  // The list can grow or shrink while a student works (a new patient adds the welcome packet), so the current step is kept by name.
+  function stepKey(s) { return s.end ? 'end' : s.k; }
+  function stepList() {
+    var v = st.visits[st.open], steps = v ? STEPS[st.openStage](v) : [];
+    if (steps.length && st.stepKey) { var at = steps.findIndex(function (s) { return stepKey(s) === st.stepKey; }); st.step = at >= 0 ? at : Math.min(st.step, steps.length - 1); }
+    return steps;
+  }
   function firstOpenStep(steps) { for (var i = 0; i < steps.length; i++) if (steps[i].end || !steps[i].done()) return i; return steps.length - 1; }
   function goStep(i) {
     var steps = stepList(); i = Math.max(0, Math.min(steps.length - 1, i));
-    st.step = i; st.tab = steps[i].tab;
+    st.step = i; st.stepKey = stepKey(steps[i]); st.tab = steps[i].tab;
     st.seen = st.seen || {}; st.seen[st.open + st.openStage + steps[i].k] = 1;
     renderChart(true);
   }
   function openGuided(v) {
     if (v.stage === 'scheduled' && !(v.actorUid && v.newPt) && !st.draft.phone && !st.draft.addr && !st.draft.plan) { var ch = v.chart || {}; st.draft.phone = ch.phone; st.draft.addr = ch.addr; st.draft.plan = ch.plan; st.draft.member = ch.member; }
     var steps = STEPS[st.openStage](v), i = firstOpenStep(steps);
-    st.step = i; st.tab = steps[i].tab; st.seen = st.seen || {}; st.seen[st.open + st.openStage + steps[i].k] = 1;
+    st.step = i; st.stepKey = stepKey(steps[i]); st.tab = steps[i].tab; st.seen = st.seen || {}; st.seen[st.open + st.openStage + steps[i].k] = 1;
   }
   function journeyHtml(v) {
     var order = ['scheduled', 'arrived', 'roomed', 'orders', 'checkout'], names = ['Front desk', 'Rooming', 'Dr. Patel', 'Orders', 'Checkout'], at = order.indexOf(st.openStage);
@@ -785,7 +794,8 @@
     if (tab === 'ins') return area('card', 'Insurance and photo ID', '<p class="small">On file: ' + esc(ch.plan ? ch.plan + (ch.member ? ' · ' + ch.member : '') : 'nothing yet (new patient)') + '</p>' +
         (fd ? select('plan', 'Insurance plan', Object.keys(L.PLANS)) + field('member', 'Member ID') + box('scan', 'Scanned the photo ID and both sides of the insurance card') : ro('Insurance plan', ci.plan) + ro('Member ID', ci.member) + ro('ID and card scanned', ci.scan ? 'Yes' : ''))) +
       area('pay', 'Copay', fd ? field('copay', 'Copay collected today ($)', 'inputmode="decimal"') + select('payby', 'Paid by', ['Card', 'Cash', 'Check', 'Nothing due']) : ro('Copay collected', ci.copay !== undefined && ci.copay !== '' ? '$' + ci.copay + (ci.payby ? ' by ' + ci.payby.toLowerCase() : '') : ''));
-    if (tab === 'forms') return area('npp', 'Notice of Privacy Practices', '<p class="small">Acknowledgment on file: ' + (h.npp ? 'signed ' + esc(h.npp) : 'none (new patient)') + '<br>Today is ' + esc(dayStr(Date.now())) + '. Office rule: every patient signs at their first visit and again once a year.</p>' +
+    if (tab === 'forms') return (ci.ptType === 'new' ? area('packet', 'New patient welcome packet', fd ? '<p class="small">Has the patient completed the registration form, health history form, privacy notice, and consent to treat?</p>' + box('packet', 'I checked the welcome packet. Every form is complete and signed.') : ro('Welcome packet', ci.packet ? 'Complete' : '')) : '') +
+      area('npp', 'Notice of Privacy Practices', '<p class="small">Acknowledgment on file: ' + (h.npp ? 'signed ' + esc(h.npp) : 'none (new patient)') + '<br>Today is ' + esc(dayStr(Date.now())) + '. Office rule: every patient signs at their first visit and again once a year.</p>' +
         (fd ? pick('npp', 'Privacy notice today', [['signed', 'Signed today'], ['current', 'Still current, signed within the last year']]) : ro('Privacy notice today', ci.npp === 'signed' ? 'Signed today' : ci.npp === 'current' ? 'Still current' : ''))) +
       area('consent', 'Consent to treat', fd ? box('consent', 'Patient signed the consent to treat and financial agreement today') : ro('Consent to treat', ci.consent ? 'Signed' : '')) +
       area('print', 'Forms to print', '<p class="small">The privacy notice, consent, appointment card, education sheet and prescription for this patient.</p><button type="button" class="quiet" id="paperT">Open this patient\'s paperwork</button>') +
@@ -845,6 +855,7 @@
       [blank('copay'), 'Collect the copay. The amount is printed on the insurance card.'],
       [!d.scan, 'Scan the ID and both sides of the card, then check that box.'],
       [blank('npp'), 'On the Patient forms tab, check when the privacy notice was last signed. New patients, and anyone who signed more than a year ago, sign it today.'],
+      [d.ptType === 'new' && !d.packet, 'This is a new patient. Make sure they have completed the welcome packet, then check that box on the Patient forms tab.'],
       [!d.consent, 'Have the patient sign the consent to treat, then check that box on the Patient forms tab.']];
     else if (stage === 'arrived') {
       steps = [[!asked('id'), 'Before anything else, confirm the patient\'s name and date of birth.'],
