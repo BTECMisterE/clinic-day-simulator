@@ -9,10 +9,13 @@ const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: '
 (async () => {
   await fetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
   await seed('teacherEmails', 'teach@school.org'); await seed('schoolDomains', 'school.org');
-  await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch({ args: ['--no-proxy-server'] }), errs = [];
+  await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch({ args: ['--no-proxy-server'] }), errs = [], invites = [];
   const open = async (email, name, at = '') => { const c = await b.newContext({ viewport: { width: 1180, height: 900 } }); await c.route(/fonts\.g/, r => r.abort());
     // A made-up admin stands in for the real one. Start the emulator with the same swap in firestore.rules (see README).
     await c.route(/\/account\.js/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'account.js'), 'utf8').replace(/var ADMIN = '[0-9a-f]+'/, "var ADMIN = '" + require('crypto').createHash('sha256').update('boss@school.org').digest('hex') + "'") })); await c.route(/gstatic\.com\/firebasejs/, r => r.fulfill({ path: path.join(FB, path.basename(r.request().url())), contentType: 'text/javascript' }));
+    // Stands in for the invite email script.
+    await c.route(/\/firebase\/config\.js/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'firebase/config.js'), 'utf8') + "\nwindow.INVITE_URL = 'https://invite.test/exec';" }));
+    await c.route(/invite\.test/, r => { invites.push(r.request().postDataJSON()); return r.fulfill({ json: { ok: true }, headers: { 'access-control-allow-origin': '*' } }); });
     const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => errs.push(name + ': ' + e.message)); p.q = `?emu=127.0.0.1&temail=${email}&tname=${encodeURIComponent(name)}`; await p.goto(base + at + p.q); await p.waitForFunction(() => ACCT.db()); return p; };
   const shot = async (p, n) => { if (!SHOTS) return; await p.addStyleTag({ content: '.firebase-emulator-warning{display:none!important}' }); await p.mouse.move(0, 0); await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true }); };
   const signIn = async p => { await p.click('[data-acct-do=in]'); await p.waitForSelector('.acctic'); }, signOut = async p => { await p.click('.acctic'); await p.click('[data-acct-do=out]'); await p.waitForSelector('[data-acct-do=in]'); }, xp = p => p.evaluate(() => CDG.get(ACCT.id()).xp);
@@ -87,7 +90,7 @@ const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: '
     const H = await open('helper@school.org', 'Hal Per', 'assignments.html'); await signIn(H); check('before being named, a helper is not let in', await has(H, 'not on the teacher list'));
     await T.goto(base + 'assignments.html' + T.q); await T.waitForSelector('#newco'); const co = async e => { await T.fill('#coemail', e); await T.click('#newco button'); };
     await co('cat@school.org'); check('a student cannot be named co-teacher', await has(T, 'is a student in this class'));
-    await co('Helper@school.org'); check('the owner adds a co-teacher', await has(T, 'helper@school.org Remove')); await shot(T, 'r-co');
+    await co('Helper@school.org'); check('the owner adds a co-teacher', await has(T, 'helper@school.org Remove')); check('and the co-teacher is emailed the class code', await has(T, 'helper@school.org was added. We emailed them an invite') && invites.some(q => q.to === 'helper@school.org' && q.code === c1)); await shot(T, 'r-co');
     await H.reload(); await H.waitForSelector('.code'); check('the co-teacher sees that class only', await H.textContent('.code') === c1 && !/Afternoon/.test(await H.textContent('main')));
     check('the co-teacher cannot make or delete classes or name co-teachers', !await H.locator('#newc, #delc, #newco').count());
     const due = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); await H.selectOption('#what', { label: 'EKG lab' }); await H.fill('#due', due); await H.click('#newa button'); check('the co-teacher can assign', await has(H, 'EKG lab, due'));
@@ -99,7 +102,8 @@ const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: '
     const M = await open('boss@school.org', 'The Admin'); await signIn(M); await M.waitForSelector('.tkadmin:not([hidden])'); check('the admin has a Manage teachers button', true);
     await M.click('.tkadmin'); await M.goto(base + 'assignments.html' + M.q + '#addteacher'); await M.waitForSelector('#teachers:not([hidden]) li'); check('the admin sees every class', await has(M, '(?=[\\s\\S]*Morning)(?=[\\s\\S]*Afternoon)'), await M.textContent('main'));
     check('and can manage one that is not theirs', await M.locator('#delc').count() === 1 && await M.locator('#newco').count() === 1);
-    await M.fill('#teachers input', 'New@school.org'); await M.click('#teachers form button'); check('the admin adds a teacher', await has(M, 'new@school.org can now sign in as a teacher'), await M.textContent('#teachers') + ' | ' + await M.textContent('#msg')); await shot(M, 'r-admin');
+    await M.fill('#teachers input', 'New@school.org'); await M.click('#teachers form button'); check('the admin adds a teacher', await has(M, 'new@school.org can now sign in as a teacher'), await M.textContent('#teachers') + ' | ' + await M.textContent('#msg'));
+    check('and the new teacher is emailed', await has(M, 'We emailed them an invite') && invites.some(q => q.to === 'new@school.org' && !q.code && q.token)); await shot(M, 'r-admin');
     await M.setViewportSize({ width: 390, height: 800 }); check('the teacher list fits a phone', await fits(M));
     const rm = M.locator('[data-remove="new@school.org"]'); await rm.click(); await rm.click(); check('the admin removes a teacher', await has(M, 'new@school.org is no longer a teacher'));
     check('the admin cannot remove themself', !await M.locator('[data-remove="boss@school.org"]').count());
