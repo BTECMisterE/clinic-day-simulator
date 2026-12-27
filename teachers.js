@@ -20,6 +20,8 @@ function rooms(admin) {
   var all = ACCT.db().collection('classrooms');
   var find = function (q) { return q.get().then(function (r) { return r.docs; }, function (e) { if (e && e.code === 'permission-denied') return null; throw e; }); };
   return Promise.all([find(admin ? all : all.where('teacherUid', '==', ACCT.id())), admin ? [] : find(all.where('coTeachers', 'array-contains', ACCT.email()))]).then(function (r) {
+    // Under older database rules the admin may not list every class, so fall back to their own.
+    if (admin && !r[0]) return rooms(false);
     if (!r[0] && !r[1]) { var e = new Error('refused'); e.code = 'permission-denied'; throw e; }
     var seen = {};
     return (r[0] || []).concat(r[1] || []).filter(function (d) { if (seen[d.id]) return false; seen[d.id] = true; return true; });
