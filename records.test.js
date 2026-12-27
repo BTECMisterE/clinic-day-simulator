@@ -4,7 +4,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); if (!e && /index\.html$/.test(p)) b = String(b).replace('let S=null;', 'let S=null;window.T_ = f => eval(f);'); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const c = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c.route(/fonts\.g|gstatic/, r => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base);
+  const c = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base);
   const shot = async (n, sel) => { if (SHOTS) await p.locator(sel).first().screenshot({ path: path.join(SHOTS, n + '.png') }); };
   // Every shift type, many times over, straight from the page's own builder. The test server lets this test see inside index.html's script.
   const bad = await p.evaluate(f => T_('(' + f + ')()'), String(() => {

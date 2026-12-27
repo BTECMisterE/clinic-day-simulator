@@ -4,7 +4,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); if (!e && /index\.html$/.test(p)) b = String(b).replace('let S=null;', 'let S=null;window.T_ = f => eval(f);'); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const c = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c.route(/fonts\.g|gstatic/, r => r.abort()); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base);
+  const c = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base);
   const run = (f, a) => p.evaluate(([f, a]) => T_('(' + f + ')')(a), [String(f), a]);
 
   // The words and codes in each case.
@@ -54,7 +54,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
         if (nm(w) !== nm(q) || w.dob === q.dob) out.add('second chart'); rec(q); if (S.db.rk[q.id].k !== RECORDS.room(t.cs).id) out.add('history ' + t.cs); if (CHECK.room(t).some(s => /in-basket/.test(s[1]))) out.add('in basket'); }); }
     S = keep; return [...out]; });
   check('rooming practice: 4 different patients, cases and charts', !four.length, four.join(', '));
-  const c2 = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c2.route(/fonts\.g|gstatic/, r => r.abort()); const q = await c2.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.goto(base); await q.click('[data-set=room]'); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, 'room-start.png') }); await q.click('#f button:text("Start")');
+  const c2 = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c2.route(/fonts\.g|gstatic/, r => r.abort()); await c2.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); const q = await c2.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.goto(base); await q.click('[data-set=room]'); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, 'room-start.png') }); await q.click('#f button:text("Start")');
   const seen = []; for (let i = 0; i < 4; i++) { seen.push(await q.innerText('#tt')); if (!i && SHOTS) await q.screenshot({ path: path.join(SHOTS, 'room-1.png') }); await q.click('#fin'); if (!await q.isVisible('#vRev')) await q.click('#fin'); await q.click('#nx'); }
   check('rooming practice: the button plays all 4 and then ends', seen.every((s, i) => s.includes((i + 1) + ' of 4')) && await q.isVisible('#vEnd'), seen.join(', '));
   await c2.clearCookies(); await q.evaluate(() => localStorage.clear()); await q.goto(base); await q.setViewportSize({ width: 360, height: 760 }); check('rooming practice: the start page fits a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (SHOTS) await q.locator('[data-set=room]').screenshot({ path: path.join(SHOTS, 'room-card.png') });

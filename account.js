@@ -10,6 +10,7 @@ var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_use
 // Emulator and test sign-in work on a developer's own computer only.
 var Q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
 var auth = null, db = null, user = null, teacher = false, admin = false, pulled = false, pulling = false, cbs = [], note = '', timer = null;
+var asked = Promise.resolve(false); // settles to true for a teacher once the database has answered
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -65,8 +66,8 @@ function role() {
 }
 // Approved teachers get buttons to the teacher pages (tracker.js). The database rules protect the pages themselves.
 function checkTeacher() {
-  if (!user) return; var me = user.uid;
-  role().then(function (r) { if (id() === me && r.teacher) { teacher = true; admin = r.admin; changed(); } }, function () {});
+  if (!user) { asked = Promise.resolve(false); return; } var me = user.uid;
+  asked = role().then(function (r) { if (id() === me && r.teacher) { teacher = true; admin = r.admin; changed(); } return r.teacher; }, function () { return false; });
 }
 var ready = connect().catch(function () { say('Could not reach Google. Check the internet, then reload the page.'); return false; });
 
@@ -210,6 +211,6 @@ function recent() {
   return s && s.v === 2 && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
 }
 
-window.ACCT = { teacher: function () { return teacher; }, admin: function () { return admin; }, role: role, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, token: function () { return auth.currentUser.getIdToken(); }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+window.ACCT = { teacher: function () { return teacher; }, known: function () { return asked; }, admin: function () { return admin; }, role: role, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, token: function () { return auth.currentUser.getIdToken(); }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
 paint();
 })();

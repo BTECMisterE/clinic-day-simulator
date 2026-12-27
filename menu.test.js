@@ -4,7 +4,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async o => { const c = await b.newContext({ viewport: { width: 1180, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (o && o.as) await c.addInitScript(u => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('clinicday1_user', JSON.stringify({ uid: u, name: 'Ana ' + u })); } }, o.as); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base); return p; };
+  const open = async o => { const c = await b.newContext({ viewport: { width: 1180, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (o && o.as) await c.addInitScript(u => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('clinicday1_user', JSON.stringify({ uid: u, name: 'Ana ' + u })); } }, o.as); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base); return p; };
   const shot = async (p, n, full) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: !!full }); }, cur = p => p.evaluate(() => JSON.parse(localStorage.getItem('clinicday1') || '{}'));
   let p = await open({ as: 's9' }); await shot(p, 'menu', true); const items = await p.evaluate(() => MENU.flatMap(g => g.items));
   for (const x of items.filter(x => x.href)) check('page exists: ' + x.href, (await p.request.get(base + x.href)).ok());
@@ -31,16 +31,16 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     const r = await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')), w = Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s5)[0], all = s.res.flat(); return { done: w.done, all: all.length, sent: w.groups.reduce((a, g) => a + g.n, 0), missed: w.missed.length === all.filter(x => !x.ok).length, pos: w.missed.some(m => /right position for this exam/.test(m)), room: all.filter(x => x.g === 'S98').length === (w.groups.find(g => g.l === 'Patient intake') || {}).n }; });
     check('saved progress counts every step, patient position too', r.done && r.all === r.sent && r.missed && r.pos && r.room, JSON.stringify(r)); await q.context().close(); }
   { // The server copy of menu.js differs from the cached one and answers slowly.
-    const c = await b.newContext(), q = await c.newPage(); let loads = 0; q.on('load', () => loads++); await c.route(/fonts\.g|gstatic/, r => r.abort());
+    const c = await b.newContext(), q = await c.newPage(); let loads = 0; q.on('load', () => loads++); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all'));
     await q.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? new Promise(r => setTimeout(() => r(new Response('newer')), 1500)) : f(u, o); });
     await q.goto(base); await q.click('[data-set=day]'); await q.click('#f button:text("Start")'); await q.waitForTimeout(3000);
     check('a new version does not reload over an open shift', loads === 1 && await q.isVisible('#vWork'));
-    const c2 = await b.newContext(), q2 = await c2.newPage(); let l2 = 0; q2.on('load', () => l2++); await c2.route(/fonts\.g|gstatic/, r => r.abort());
+    const c2 = await b.newContext(), q2 = await c2.newPage(); let l2 = 0; q2.on('load', () => l2++); await c2.route(/fonts\.g|gstatic/, r => r.abort()); await c2.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all'));
     await q2.addInitScript(() => { const f = window.fetch; window.fetch = (u, o) => /menu\.js/.test(u) && o && o.cache === 'no-store' ? Promise.resolve(new Response('newer')) : f(u, o); });
     await q2.goto(base); await q2.waitForTimeout(1500); check('a new version still refreshes the start page once', l2 === 2, l2);
   }
   { // An office pop-up arrives while a student is typing.
-    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); await q.clock.install(); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")'); await q.click('#pane [data-c]');
     await q.click('#c_phone'); await q.clock.runFor(66000); check('pop-up opens over the chart', await q.isVisible('#pop'));
     await q.keyboard.press('End'); await q.keyboard.type(' 9'); await q.keyboard.press('Space');
@@ -49,7 +49,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q.click('#pop [data-po="ok"]'); check('Close puts the pop-up away and keeps the chart', !await q.isVisible('#pop') && await q.isVisible('#c_phone')); await c.close();
   }
   { // Every pop-up says right away whether the choice was the best one, and why.
-    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); await q.clock.install(); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")'); const bad = [];
     for (let i = 0; i < 5; i++) for (const k of [0, 1]) { await q.evaluate(v => { const m = Math.random; Math.random = () => { Math.random = m; return v; }; }, (i + .5) / 5); await q.clock.fastForward(310000);
       await q.click(`#pop [data-po="${k}"]`); const t = await q.textContent('#pop .fb'); if (k ? !/Not the best choice.*Best choice: .*Why: ./.test(t) : !/Right.*Why: ./.test(t)) bad.push(i + '/' + k + ' ' + t);
@@ -58,7 +58,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     check('every pop-up gives feedback for both choices', !bad.length, bad.join(' | ')); await c.close();
   }
   { // A family member asks for lab results: on the list, the nurse or Dr. Patel gives them; not on the list, only a message.
-    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await q.clock.install(); q.setDefaultTimeout(6000);
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); await q.clock.install(); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=free]'); await q.click('#f button:text("Start")');
     for (const [list, want, not] of [['Maria Okafor, Jordan Adler, Lee Brooks, Sam Patel', /Right.*is on the list.*nurse or Dr\. Patel.*scope of practice/, /can share/], ['None added yet', /Right.*is not on the list.*only take a message/, /nurse/]]) {
       await q.goto(base + 'menu.js'); await q.evaluate(l => { const s = JSON.parse(localStorage.getItem('clinicday1')); s.db.p.forEach(p => { p.h_auth = l; }); localStorage.setItem('clinicday1', JSON.stringify(s)); }, list); await q.goto(base);
@@ -68,7 +68,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await c.close();
   }
   { // Chapter questions, scope of practice included: feedback at once, and the first answer is the one that counts.
-    const c = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);
+    const c = await b.newContext({ viewport: { width: 390, height: 844 } }), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=chap]'); await q.click('#f button:text("Start")');
     await q.click('#asks [data-q="2"]'); const t = await q.textContent('#asks .fb'); check('a wrong answer shows the best choice and why', /Not the best choice.*Best choice: .*Why: ./.test(t), t);
     check('the feedback is on screen', await q.evaluate(() => { const r = document.querySelector('#asks .fb').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }));
@@ -101,7 +101,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
     await q.click('#out'); await q.click('#rsno'); await q.click('[data-set=chap]'); await q.click('#f button:text("Start")'); check('after a finished shift, a new one starts without asking', await q.isVisible('#vWork') && !(await cur(q)).end); await q.context().close();
   }
   { // The chart button in the exam room must not pass for a step card.
-    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); q.setDefaultTimeout(6000);
+    const c = await b.newContext(), q = await c.newPage(); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); q.setDefaultTimeout(6000);
     await q.goto(base); await q.click('[data-set=pick]'); await q.check('#sk_4'); await q.click('#f button:text("Start")'); await q.goto(base + 'menu.js');
     await q.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')); s.tasks[0].idv = s.tasks[0].took = true; localStorage.setItem('clinicday1', JSON.stringify(s)); });
     await q.goto(base); const look = x => q.locator(x).first().evaluate(e => getComputedStyle(e).backgroundColor);

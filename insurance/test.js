@@ -6,7 +6,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'insurance/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'insurance/'); return p; };
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true }); }, txt = p => p.locator('#app').innerText(), tap = (p, a, v) => p.click(`[data-a="${a}"]` + (v === undefined ? '' : `[data-v="${v}"]`));
   const game = (p, f) => p.evaluate(f), xp = p => p.evaluate(() => { const d = CDG._load().p.s7; return d ? d.xp : 0; });
   const choose = (p, a, v) => p.click(`[data-a="${a}"][data-v="${String(v).replace(/"/g, '\\"')}"]`);
@@ -45,7 +45,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   for (let r = 0; r < 2; r++) { await play(p, 'code'); for (let i = 0; i < 3; i++) await code(p); }
   check('all 10 visits come up in 4 rounds', await p.evaluate(() => Object.keys(JSON.parse(localStorage.clinicday1_desk).p.s7.seen).length) === 10);
   await play(p, 'code'); for (let i = 0; i < 3; i++) await code(p, true); check('coding: wrong codes score 0', /0 of 12/.test(await txt(p)), await txt(p));
-  await p.goto(base); await p.click('a[href="insurance/"]'); await p.waitForSelector('.games'); check('the practice menu opens the desk', true);
+  await p.goto(base); await p.click('.mi[href="insurance/"]'); await p.waitForSelector('.games'); check('the practice menu opens the desk', true);
   })(), (async () => {
   const q = await open(), ids = await q.evaluate(() => DESK.AUTH.map(a => a.id)); for (let i = 0; i < ids.length; i++) { await play(q, 'auth'); const n = await game(q, () => DESK_T.game().c.steps.length), id = await game(q, () => DESK_T.game().c.id); await auth(q); check('prior auth ' + id + ': perfect', (await txt(q)).includes(n + ' of ' + n), await txt(q)); }
   await play(q, 'auth'); await auth(q, true); check('prior auth: all wrong scores 0', /\n0 of \d/.test(await txt(q)), await txt(q));

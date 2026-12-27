@@ -19,7 +19,7 @@ const onMark = (a, step) => Math.abs(a / step - Math.round(a / step)) < 1e-6;
 
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'medication/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'medication/'); return p; };
   const shot = async (p, n, full) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: !!full }); }, txt = p => p.locator('#app').innerText(), tap = (p, a, v) => p.click(`[data-a="${a}"]` + (v ? `[data-v="${v}"]` : ''));
 
   const m = await open();
@@ -72,6 +72,6 @@ const onMark = (a, step) => Math.abs(a / step - Math.round(a / step)) < 1e-6;
   await wide('home'); await shot(ph, 'phone-home'); await tap(ph, 'guide'); await wide('guide'); await tap(ph, 'home');
   for (const k of ['rights', 'site', 'full', 'chart']) { await tap(ph, 'play', k); for (let i = 0; i < 25 && await ph.locator('#part').count(); i++) { const ok = await ph.evaluate(() => document.documentElement.scrollWidth <= innerWidth); if (!ok) { await wide(k + ' step ' + i); await shot(ph, 'phone-wide-' + k + i, true); } await step(ph, true); await tap(ph, 'next'); } await wide(k); await tap(ph, 'home'); }
   await tap(ph, 'play', 'full'); await shot(ph, 'phone-full', true);
-  await ph.goto(base); await ph.click('a[href="medication/"]'); await ph.waitForSelector('.games'); check('the practice menu opens the lab', true);
+  await ph.goto(base); await ph.click('.mi[href="medication/"]'); await ph.waitForSelector('.games'); check('the practice menu opens the lab', true);
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -42,8 +42,8 @@ function home() {
   G = null; var p = mine(load()), n = who();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Insurance and billing desk</h1><p>Practice the money side of a visit, from the order to the last statement.</p></div>' +
     '<div data-acct></div>' + (n ? '<p class="small">Your first finished round of each activity each day earns XP.</p>' : '') +
-    '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k];
-      return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'; }).join('') + '</div>' +
+    '<div class="games folds">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k];
+      return NAV.fold('insurance', k, g.n, g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : ''), '<section class="game">' + art(k) + '<p>' + g.d + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'); }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the insurance guide</button></div>' +
     '<p class="small">Every patient, plan, price and approval number is made up. Plan rules here are for training. At work, follow the plan’s own rules and the current code books.</p>';
   ACCT.paint(); if (window.CDG) CDG.hud(n ? { n: n } : { demo: 1 });

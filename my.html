@@ -31,6 +31,7 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 <script src="account.js"></script>
 <script src="progress.js"></script>
 <script src="menu.js"></script>
+<script src="nav.js"></script>
 <script src="plan.js"></script>
 <script>
 // A student's own page. The database only lets them read their own work.
@@ -43,14 +44,15 @@ function load(){
  if(!ACCT.id()){msg('Sign in with Google to see your strengths and what to study next.');return}
  msg('Loading...');
  ACCT.ready.then(function(){if(my!==run)return;if(!ACCT.db()){msg('Could not reach the server. Check the internet and reload.');return}if(!ACCT.email())return;
-  return ACCT.work().then(function(w){if(my===run)draw(w)})
+  // The study plan is for students, so teachers do not see it.
+  return ACCT.known().then(function(t){return ACCT.work().then(function(w){if(my===run)draw(w,t?'':PLAN.html(w))})})
  }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'Could not open your progress. Tell your teacher.':'Could not load your progress. Check the internet and reload.')});
 }
-function draw(w){
- if(!w.length){msg('Nothing saved yet. Finish a task from the Main Menu and it shows up here.');$('out').innerHTML=PLAN.html(w);return}
+function draw(w,plan){
+ if(!w.length){msg('Nothing saved yet. Finish a task from the Main Menu and it shows up here.');$('out').innerHTML=plan;return}
  msg('');var st=PROG.cats(w),nx=PROG.next(st).slice(0,3),good=st.filter(function(r){return r.level==='strong'}).sort(function(a,b){return b.v-a.v}),up=st.filter(function(r){return r.dir==='up'}),fresh=st.filter(function(r){return r.level==='none'&&r.c.q&&r.c.go}).sort(function(a,b){return b.c.q-a.c.q}).slice(0,3);
  var li=function(l,f){return l.map(function(r){return'<li>'+f(r)+'</li>'}).join('')};
- $('out').innerHTML=PLAN.html(w)+'<div class="cards"><section><h2>My strengths</h2>'+(good.length?'<ul>'+li(good,function(r){return'<b>'+esc(r.c.n)+'</b>: '+r.v+'%'})+'</ul>':'<p>No strong category yet. Reach 80% in one and it shows here.</p>')+'</section>'+
+ $('out').innerHTML=plan+'<div class="cards"><section><h2>My strengths</h2>'+(good.length?'<ul>'+li(good,function(r){return'<b>'+esc(r.c.n)+'</b>: '+r.v+'%'})+'</ul>':'<p>No strong category yet. Reach 80% in one and it shows here.</p>')+'</section>'+
  '<section><h2>Study next</h2>'+(nx.length?'<ol>'+li(nx,function(r){return'<b>'+esc(r.c.n)+'</b>: '+r.v+'%. Practice: '+PROG.link(r.c)})+'</ol>':'<p>Nothing needs work right now.</p>')+'</section>'+
  (up.length?'<section><h2>Getting better</h2><ul>'+li(up,function(r){return'<b>'+esc(r.c.n)+'</b>: '+r.was+'% to '+r.is+'%'})+'</ul></section>':'')+
  (fresh.length?'<section><h2>Try these too</h2><ul>'+li(fresh,function(r){return'<b>'+esc(r.c.n)+'</b>, '+r.c.q+' exam questions: '+PROG.link(r.c)})+'</ul></section>':'')+'</div>'+

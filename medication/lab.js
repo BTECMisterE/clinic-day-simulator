@@ -109,7 +109,7 @@ function home() {
   G = null; var p = mine(load()), n = who();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Medication lab</h1><p>Practice giving medicine safely: order, seven rights, dose, syringe, site and chart.</p></div>' +
     '<div data-acct></div>' + (n ? '<p class="small">Your first finished round of each activity each day earns XP.</p>' : '') +
-    '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k]; return '<section class="game">' + art(g.icon) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.replace(/^./, function (c) { return c.toLowerCase(); }) + '</button></section>'; }).join('') + '</div>' +
+    '<div class="games folds">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k]; return NAV.fold('medication', k, g.n, g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : ''), '<section class="game">' + art(g.icon) + '<p>' + g.d + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.replace(/^./, function (c) { return c.toLowerCase(); }) + '</button></section>'); }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the medication guide</button></div>' +
     '<p class="small">For class practice only. Every patient and order is made up, and nothing here is advice for a real patient. State law decides which medicines a medical assistant may give. In Connecticut it is mainly vaccines, with training and supervision rules. Ask your teacher.</p>';
   ACCT.paint(); hud();

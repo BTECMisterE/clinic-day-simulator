@@ -1,5 +1,6 @@
 // The side bar on the start page: the progress buttons, today's study plan (plan.js), then one bar for each AMCA category from the student's own saved work.
-// It uses the same scores and levels as my.html (both come from progress.js). Signed-out visitors do not see it.
+// It uses the same scores and levels as my.html (both come from progress.js). Signed-out visitors do not see it. Teachers see
+// links to the teacher pages instead of the plan and the bars.
 (function () {
 'use strict';
 var run = 0, wide = matchMedia('(min-width:1060px)'), esc = PROG.esc;
@@ -21,16 +22,23 @@ function draw(work) {
 function paint(hide) {
   var my = ++run, box = el();
   if (hide || !ACCT.id()) { box.hidden = true; if (!ACCT.id()) box.innerHTML = ''; return; }
-  if (!box.querySelector('.tkbody')) box.innerHTML = '<a class="tkmine" href="my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a><a class="tkteach" href="board.html" hidden>Student progress (teachers)</a><a class="tkteach" href="board.html#missed" hidden>Most missed questions (teachers)</a><a class="tkteach tkadmin" href="assignments.html#addteacher" hidden>Manage teachers</a><a class="tkteach" href="teachers.html" hidden>Teacher tutorial</a><div class="tkbody"></div>';
-  [].forEach.call(box.querySelectorAll('.tkteach'), function (a) { a.hidden = !(a.classList.contains('tkadmin') ? ACCT.admin() : ACCT.teacher()); }); box.hidden = false;
-  ACCT.ready.then(function () { return my === run && ACCT.email() ? ACCT.recent() : null; }).then(function (w) { if (w && my === run) draw(w); }, function () { if (my === run) box.querySelector('.tkbody').innerHTML = ''; });
+  if (!box.querySelector('.tkbody')) box.innerHTML = '<a class="tkmine" href="my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a><div class="tktools" hidden></div><div class="tkbody"></div>';
+  // Teachers get their tools here instead of the study plan and the subject bars, which are for students.
+  var tk = box.querySelector('.tktools'), T = ACCT.teacher(); tk.hidden = !T;
+  tk.innerHTML = T ? NAV.fold('track', 'teacher', 'Teacher tools', '', '<ul>' + NAV.tools().map(function (t) { return '<li><a href="' + esc(t[0]) + '">' + esc(t[1]) + '</a></li>'; }).join('') + '</ul>') : '';
+  box.hidden = false;
+  ACCT.ready.then(function () { return ACCT.known(); }).then(function (teacher) {
+    if (my !== run || !ACCT.email()) return null;
+    if (teacher) { box.querySelector('.tkbody').innerHTML = ''; return null; }
+    return ACCT.recent();
+  }).then(function (w) { if (w && my === run) draw(w); }, function () { if (my === run) box.querySelector('.tkbody').innerHTML = ''; });
 }
-wide.addEventListener('change', function () { var d = el().querySelector('details'); if (d) d.open = wide.matches; });
+wide.addEventListener('change', function () { var d = el().querySelector('.tkbody details'); if (d) d.open = wide.matches; });
 var css = document.createElement('style');
 css.textContent = '#home{display:grid;gap:22px;align-items:start}#track{order:-1;border:2px solid var(--line);border-radius:10px;padding:14px}#track .tkbody:not(:empty){margin-top:12px}' +
-  '#track .tkmine,#track .tkteach{display:block;border-radius:8px;padding:12px 14px;color:#fff;text-align:center;text-decoration:none}#track .tkmine{background:#a3151d}#track .tkmine:hover,#track .tkmine:focus{background:#7d0f15}#track .tkmine b{display:block;font-size:19px;line-height:1.25}#track .tkmine span{display:block;font-size:14px;margin-top:2px}#track .tkteach{margin-top:8px;background:#1b5fae;font-weight:700}#track .tkteach:hover,#track .tkteach:focus{background:#134a8a}#track .tkteach[hidden]{display:none}' +
+  '#track .tkmine{display:block;border-radius:8px;padding:12px 14px;color:#fff;text-align:center;text-decoration:none}#track .tkmine{background:#a3151d}#track .tkmine:hover,#track .tkmine:focus{background:#7d0f15}#track .tkmine b{display:block;font-size:19px;line-height:1.25}#track .tkmine span{display:block;font-size:14px;margin-top:2px}.tktools{margin-top:12px}.tktools[hidden]{display:none}#track .tktools ul{margin:0;gap:4px}#track .tktools li{display:block;font-size:16px}#track .tktools a{display:flex;align-items:center;min-height:44px;padding:6px 12px;border-radius:6px;background:#1b5fae;color:#fff;font-weight:700;text-decoration:none}#track .tktools a:hover,#track .tktools a:focus{background:#134a8a}' +
   '@media(min-width:1060px){#vStart .wrap:has(#track:not([hidden])){max-width:1240px}#home:has(#track:not([hidden])){grid-template-columns:minmax(0,1fr) 310px}#track{order:0}}' +
-  '#track details{margin-top:16px}#track summary{cursor:pointer;min-height:44px}#track summary b{font-size:18px;font-weight:800}#track summary span{display:block;font-size:14px}#track ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}' +
+  '#track .tkbody details{margin-top:16px}#track .tkbody summary{cursor:pointer;min-height:44px}#track .tkbody summary b{font-size:18px;font-weight:800}#track .tkbody summary span{display:block;font-size:14px}#track ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}' +
   '#track li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:end;font-size:14px;line-height:1.25}.tkv{font-weight:600;white-space:nowrap}.tkb{grid-column:1/-1;height:8px;border-radius:4px;background:light-dark(#d9e5f3,#33404f);overflow:hidden}.tkb span{display:block;height:100%;border-radius:4px;background:light-dark(#1d5fa8,#8fc1ff)}' +
   '#track li .lv i{margin:0 0 0 4px}#track .lv-mid i{color:#17171a}.tkw{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tkk{display:flex;flex-wrap:wrap;gap:4px 12px;margin:12px 0 8px;font-size:13px}';
 document.head.appendChild(css);

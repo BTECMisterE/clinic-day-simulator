@@ -135,7 +135,7 @@ function home() {
   G = null; var p = mine(load()), n = who();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>EKG lab</h1><p>Practice placing electrodes, getting a clean tracing and knowing when to get the provider.</p></div>' +
     '<div data-acct></div>' + (n ? '<p class="small">Your first finished round of each activity each day earns XP.</p>' : '') +
-    '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.replace('?', '').replace(/^./, function (c) { return c.toLowerCase(); }) + '</button></section>'; }).join('') + '</div>' +
+    '<div class="games folds">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k]; return NAV.fold('ekg', k, g.n, g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : ''), '<section class="game">' + art(k) + '<p>' + g.d + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.replace('?', '').replace(/^./, function (c) { return c.toLowerCase(); }) + '</button></section>'); }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the EKG guide</button></div><p class="small">Medical assistants do not interpret EKGs. You learn these patterns so you can get a clean tracing and know when to call the provider. Follow your office policy. Strips are drawn for practice, and every patient is made up.</p>';
   ACCT.paint(); hud();
 }

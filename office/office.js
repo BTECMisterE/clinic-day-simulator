@@ -21,7 +21,7 @@ function focusHead() { var h = $('[data-f]'); if (h) h.focus({ preventScroll: tr
 function home() {
   G = null; var p = mine(load());
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Office skills</h1><p>The paperwork, money, supplies and safety jobs that keep a clinic running.</p></div><div data-acct></div>' + (ACCT.id() ? '<p class="small">Your first finished round of each topic each day earns XP.</p>' : '') +
-    '<div class="games">' + Object.keys(D).map(function (k) { var g = D[k], b = p.best[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.ch + '. 6 tasks' + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'; }).join('') + '</div>' +
+    '<div class="games folds">' + Object.keys(D).map(function (k) { var g = D[k], b = p.best[k]; return NAV.fold('office', k, g.n, g.ch + '. 6 tasks' + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : ''), '<section class="game">' + art(k) + '<p>' + g.d + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'); }).join('') + '</div>' +
     '<p class="small">Names, checks and numbers are made up, and most change every round. At work, follow your office’s own policy.</p>';
   ACCT.paint(); hud();
 }
