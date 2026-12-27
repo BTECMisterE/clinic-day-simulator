@@ -211,6 +211,6 @@ function recent() {
   return s && s.v === 2 && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
 }
 
-window.ACCT = { teacher: function () { return teacher; }, known: function () { return asked; }, admin: function () { return admin; }, role: role, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+window.ACCT = { teacher: function () { return teacher; }, known: function () { return asked; }, admin: function () { return admin; }, role: role, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, token: function () { return auth.currentUser.getIdToken(); }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
 paint();
 })();

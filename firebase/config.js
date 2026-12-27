@@ -9,3 +9,5 @@ window.FIREBASE_CONFIG = {
   messagingSenderId: "382982397110",
   appId: "1:382982397110:web:407d3f842969bc7b139a17"
 };
+// Web app address of the invite email script (mail/README.md). Empty means no invite emails are sent.
+window.INVITE_URL = '';
