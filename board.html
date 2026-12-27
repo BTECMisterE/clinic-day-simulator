@@ -10,14 +10,15 @@
 body{font:16px/1.45 Archivo,system-ui,sans-serif;margin:0;color:#17171a;background:#fff}
 .bar{background:#17171a;color:#fff;padding:10px 24px;font-weight:600}.bar a{color:#fff;margin-left:16px}
 main{max-width:1100px;margin:0 auto;padding:16px 24px 40px}
-button,select{font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:2px solid #17171a;background:#17171a;color:#fff;cursor:pointer}
-button.quiet,select{background:#fff;color:#17171a}
+button,select,input{max-width:100%;font:inherit;font-weight:600;padding:7px 14px;border-radius:6px;border:2px solid #17171a;background:#17171a;color:#fff;cursor:pointer}
+button.quiet,select,input{background:#fff;color:#17171a}
 button.name{background:none;border:0;padding:0;color:#1d5fa8;text-decoration:underline;text-align:left}
-.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0}
+.tools label{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.tools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:12px 0}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin-top:8px}
 th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px solid #dcdde0}
 .tools label{max-width:100%}select{max-width:100%}summary{cursor:pointer}
 .ready{color:#22682a;font-weight:600}.bad,.review{color:#a3161d;font-weight:600}.small{font-size:14px;color:#55555c}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#teachers li{margin:6px 0}
 @media print{.bar,.no-print,[data-acct]{display:none!important}main{padding:0}}
 </style>
 </head>
@@ -28,11 +29,13 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 <div data-acct="teacher"></div>
 <p id="msg" role="status">Loading...</p>
 <div id="out"></div>
+<section id="teachers" class="no-print" hidden></section>
 </main>
 <script src="report.js"></script>
 <script src="game/game.js"></script>
 <script src="firebase/config.js"></script>
 <script src="account.js"></script>
+<script src="teachers.js"></script>
 <script src="progress.js"></script>
 <script src="study/data.js"></script>
 <script src="missed.js"></script>
@@ -40,7 +43,7 @@ th,td{text-align:left;vertical-align:top;padding:7px 10px;border-bottom:1px soli
 // Teacher page. Only accounts listed in Firestore teacherEmails can load it (see firebase/README.md).
 (function(){
 'use strict';
-var $=function(i){return document.getElementById(i)},ALL=[],ST=[],SCH=[],ROOMS=[],scope='school',view=location.hash==='#missed'?'missed':'class',miss={only:'',days:0,all:{}},open=null,sort='name',ask=false,run=0;
+var $=function(i){return document.getElementById(i)},ALL=[],ST=[],ROOMS=[],scope='all',view=location.hash==='#missed'?'missed':'class',miss={only:'',days:0,all:{}},open=null,sort='name',ask=false,run=0,ME={};
 var esc=PROG.esc,day=PROG.day,topics=PROG.topics,word=PROG.word;
 function msg(m){$('msg').textContent=m||'';$('msg').hidden=!m}
 
@@ -49,23 +52,29 @@ function load(){
  if(!ACCT.id()){msg('Teachers: sign in with Google to see your students.');return}
  msg('Loading...');
  ACCT.ready.then(function(){var db=ACCT.db();if(my!==run)return;if(!db){msg('Could not reach the server. Check the internet and reload.');return}if(!ACCT.email())return;
-  return db.collection('teacherEmails').doc(ACCT.email()).get().then(function(d){
-   if(my!==run)return;if(!d.exists){msg('This page is for teachers. '+ACCT.email()+' is not on the teacher list.');return}
-   // If the school list cannot be read, the teacher's own email domain counts as the school.
-   return Promise.all([db.collection('progress').get(),db.collection('schoolDomains').get().then(function(q){return q.docs.map(function(x){return x.id})},function(){return[ACCT.email().split('@')[1]]}),classes(db)]).then(function(r){
-    if(my!==run)return;SCH=r[1];ROOMS=r[2];
-    // Open on the group this teacher looked at last, if it is still there.
-    var last=null;try{last=localStorage.getItem('clinicday1_scope')}catch(e){}if(last&&(/^(school|other|all)$/.test(last)||room(last)))scope=last;else if(scope[0]==='='&&!room(scope))scope='school';
-    ALL=r[0].docs.map(function(s){var v=s.data(),g={};try{g=JSON.parse(v.game)||{}}catch(e){}return{id:s.id,ref:s.ref,name:v.name,email:v.email,xp:+v.xp||0,study:(g.study||{}).q||null,badges:Object.keys(g.badges||{}).length,work:null}});
-    return pick(my)})})
+  return ACCT.role().then(function(who){
+   if(my!==run)return;ME=who;if(!who.teacher){msg('This page is for teachers. '+ACCT.email()+' is not on the teacher list.');return}
+   // Only students who joined one of this teacher's classes are read. The database rules hold the same limit.
+   return classes(db).then(function(l){
+    // The admin also reads every record, so students who are in no class show too.
+    var everyone=ME.admin?db.collection('progress').get():null;
+    if(my!==run)return;ROOMS=l;var of={};l.forEach(function(r){r.in.forEach(function(u){of[u]=r.id})});
+    // Open on the class this teacher looked at last, if it is still there.
+    var last=null;try{last=localStorage.getItem('clinicday1_scope')}catch(e){}if(last&&(last==='all'||room(last)))scope=last;else if(scope!=='all'&&!room(scope))scope='all';
+    return (everyone?everyone.then(function(q){return q.docs}):TEACH.link(of).then(function(){return Promise.all(Object.keys(of).map(function(u){return db.collection('progress').doc(u).get().catch(function(e){if(e&&e.code==='permission-denied')return null;throw e})}))})).then(function(docs){
+     if(my!==run)return;
+     ALL=docs.filter(function(d){return d&&d.exists}).map(function(s){var v=s.data(),g={};try{g=JSON.parse(v.game)||{}}catch(e){}return{id:s.id,ref:s.ref,name:v.name,email:v.email,xp:+v.xp||0,study:(g.study||{}).q||null,badges:Object.keys(g.badges||{}).length,work:null}});
+     return pick(my)})})
+  })
  }).catch(function(e){if(my===run)msg(e&&e.code==='permission-denied'?'The database refused. Publish the newest rules in Firebase (Firestore > Rules), then reload.':'Could not load: '+((e&&e.message)||e))});
 }
-function school(s){return SCH.indexOf(String(s.email).toLowerCase().split('@')[1])>=0}
-// This teacher's classes and who joined them (assign.js, assignments.html). Without the newest rules there are none.
-function classes(db){return db.collection('classrooms').where('teacherUid','==',ACCT.id()).get().then(function(q){return Promise.all(q.docs.map(function(d){return d.ref.collection('members').get().then(function(m){return{id:d.id,name:d.data().name,in:m.docs.map(function(x){return x.id})}})}))}).then(function(l){return l.sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})})}).catch(function(){return[]})}
+// This teacher's classes and who joined them (assign.js, assignments.html).
+function classes(db){return TEACH.rooms(ME.admin).then(function(q){return Promise.all(q.map(function(d){return d.ref.collection('members').get().then(function(m){var v=d.data();return{id:d.id,name:v.name+(ME.admin&&v.teacherUid!==ACCT.id()?' ('+v.teacherName+')':''),in:m.docs.map(function(x){return x.id})}})}))}).then(function(l){return l.sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})})})}
 function room(k){return ROOMS.filter(function(r){return'='+r.id===k})[0]||null}
 function inClass(s){return ROOMS.filter(function(r){return r.in.indexOf(s.id)>=0}).map(function(r){return r.name}).join(', ')}
-function group(k){var c=room(k);if(c)return ALL.filter(function(s){return c.in.indexOf(s.id)>=0});return ALL.filter(function(s){return k==='all'||school(s)===(k==='school')})}
+function group(k){var c=room(k);return c?ALL.filter(function(s){return c.in.indexOf(s.id)>=0}):ALL}
+// How many in these classes have not saved any work.
+function idleIn(k){var c=room(k),m={};(c?[c]:ROOMS).forEach(function(r){r.in.forEach(function(u){m[u]=1})});ALL.forEach(function(s){delete m[s.id]});return Object.keys(m).length}
 // Shows one group. Work is read from the database only for the people in it, the first time they are shown.
 function pick(my){
  var l=group(scope),need=l.filter(function(s){return!s.work});if(need.length)msg('Loading...');
@@ -77,10 +86,11 @@ function draw(){
  if(open){var s=ST.filter(function(x){return x.id===open})[0];if(s){one(s);return}open=null}
  var tab=function(k,t){return'<button type="button" data-view="'+k+'"'+(view===k?' aria-pressed="true"':' class="quiet" aria-pressed="false"')+'>'+t+'</button>'};
  var opt=function(k,t){return'<option value="'+k+'">'+esc(t)+' ('+group(k).length+')</option>'};
- var h='<div class="tools no-print"><label>Show <select id="scope">'+opt('school','school accounts')+opt('other','other accounts')+opt('all','everyone')+(ROOMS.length?'<optgroup label="My classes">'+ROOMS.map(function(r){return opt('='+r.id,r.name)}).join('')+'</optgroup>':'')+'</select></label>'+(ROOMS.length?'':'<span class="small">To see one class at a time, <a href="assignments.html">make a class</a> and give students its code.</span>')+'</div><div class="tools no-print">'+tab('class','Students')+tab('cats','AMCA categories')+tab('topics','Topics')+tab('missed','Most missed')+tab('board','Leaderboard')+(view==='class'?'<label>Sort by <select id="sort"><option value="name">name</option><option value="xp">XP</option><option value="last">last active</option></select></label>':'')+'<button type="button" class="quiet" id="csv">Download spreadsheet</button><button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>';
- var c=room(scope);if(c&&c.in.length>ST.length)h+='<p class="small">'+(c.in.length-ST.length)+' more joined this class but '+(c.in.length-ST.length===1?'has':'have')+' not saved any work yet.</p>';
- if(!ST.length)h+='<p>'+(c?'Nobody in this class has saved work yet.':scope==='other'?'Nobody outside the school has saved work yet.':'No students have saved work yet. They show up here after they sign in and finish a task.')+'</p>';
- else if(view==='class')h+='<div class="scroll"><table><thead><tr><th>Student</th>'+(ROOMS.length?'<th>Class</th>':'')+'<th>Rank</th><th>XP</th><th>Badges</th><th>Strongest</th><th>Work on first</th><th>Topics ready</th><th>Finished</th><th>Last active</th></tr></thead><tbody>'+sorted().map(function(s){return'<tr><td><button type="button" class="name" data-open="'+esc(s.id)+'">'+esc(s.name)+'</button></td>'+(ROOMS.length?'<td>'+esc(inClass(s))+'</td>':'')+'<td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td><td>'+s.badges+'</td><td>'+esc(PROG.names(s.cats,'strong')[0]||'')+'</td><td>'+esc((PROG.next(s.cats)[0]||{c:{n:''}}).c.n)+'</td><td>'+ready(s)+' of '+Object.keys(s.topics).length+' tried</td><td>'+s.work.filter(function(w){return w.done}).length+'</td><td>'+esc(day(s.last)||'Not yet')+'</td></tr>'}).join('')+'</tbody></table></div>';
+ if(!ROOMS.length&&!ME.admin){$('out').innerHTML='<p>You see the students who join your classes, and you have no class yet. <a href="assignments.html">Make a class</a> and give students its code.</p>';return}
+ var h='<div class="tools no-print"><label>Show <select id="scope">'+opt('all',ME.admin?'all students':'all my classes')+ROOMS.map(function(r){return opt('='+r.id,r.name)}).join('')+'</select></label><span class="small">'+(ME.admin?'You see every student.':'Only students who joined your classes show here.')+'</span></div><div class="tools no-print">'+tab('class','Students')+tab('cats','AMCA categories')+tab('topics','Topics')+tab('missed','Most missed')+tab('board','Leaderboard')+(view==='class'?'<label>Sort by <select id="sort"><option value="name">name</option><option value="xp">XP</option><option value="last">last active</option></select></label>':'')+'<button type="button" class="quiet" id="csv">Download spreadsheet</button><button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>';
+ var c=room(scope),idle=idleIn(scope),where=c?'this class':ME.admin?'the classes':'your classes';if(idle>0)h+='<p class="small">'+idle+' more joined '+where+' but '+(idle===1?'has':'have')+' not saved any work yet.</p>';
+ if(!ST.length)h+='<p>'+(idle?'Nobody in '+where+' has saved work yet.':ME.admin&&!c?'No students have saved work yet.':'No students have joined '+where+' yet. Give them the class code on <a href="assignments.html">Class assignments</a>.')+'</p>';
+ else if(view==='class')h+='<div class="scroll"><table><thead><tr><th>Student</th>'+'<th>Class</th>'+'<th>Rank</th><th>XP</th><th>Badges</th><th>Strongest</th><th>Work on first</th><th>Topics ready</th><th>Finished</th><th>Last active</th></tr></thead><tbody>'+sorted().map(function(s){return'<tr><td><button type="button" class="name" data-open="'+esc(s.id)+'">'+esc(s.name)+'</button></td>'+'<td>'+esc(inClass(s))+'</td>'+'<td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td><td>'+s.badges+'</td><td>'+esc(PROG.names(s.cats,'strong')[0]||'')+'</td><td>'+esc((PROG.next(s.cats)[0]||{c:{n:''}}).c.n)+'</td><td>'+ready(s)+' of '+Object.keys(s.topics).length+' tried</td><td>'+s.work.filter(function(w){return w.done}).length+'</td><td>'+esc(day(s.last)||'Not yet')+'</td></tr>'}).join('')+'</tbody></table></div>';
  else if(view==='cats')h+=catView();
  else if(view==='missed')h+=MISSED.html(ST,miss);
  else if(view==='board'){var rows=ST.filter(function(s){return s.xp>0}).sort(function(a,b){return b.xp-a.xp||a.name.localeCompare(b.name)});h+='<div class="scroll"><table><thead><tr><th>Place</th><th>Student</th><th>Rank</th><th>XP</th></tr></thead><tbody>'+rows.map(function(s){return'<tr><td>'+(1+rows.filter(function(x){return x.xp>s.xp}).length)+'</td><td>'+esc(s.name)+'</td><td>'+esc(CDG.rankOf(s.xp).name)+'</td><td>'+s.xp+'</td></tr>'}).join('')+'</tbody></table></div>'}
@@ -91,7 +101,7 @@ function draw(){
 function catView(){return'<p class="small">The weakest categories are listed first. For one student, open Students and pick a name.</p><div class="scroll"><table><thead><tr><th>AMCA category</th><th>On the exam</th><th>Class score</th><th>Strong</th><th>Getting there</th><th>Needs work</th><th>Not enough yet</th></tr></thead><tbody>'+PROG.CATS.map(function(c,i){var l=ST.map(function(s){return{s:s,r:s.cats[i]}}),on=l.filter(function(x){return x.r.level!=='none'}),of=function(k){return on.filter(function(x){return x.r.level===k})},who=function(k){return of(k).map(function(x){return x.s.name}).sort().join(', ')},avg=on.length?Math.round(on.reduce(function(a,x){return a+x.r.v},0)/on.length):null;return{v:avg==null?999:avg,h:'<tr><td>'+esc(c.n)+'</td><td>'+(c.q?c.q+' of 160':'<span class="small">Not its own category</span>')+'</td><td>'+(avg==null?'<span class="small">None yet</span>':PROG.meter(avg,on.reduce(function(a,x){return a+x.r.n},0)))+'</td><td>'+of('strong').length+'</td><td>'+esc(who('mid'))+'</td><td>'+esc(who('weak'))+'</td><td>'+(l.length-on.length)+'</td></tr>'}}).sort(function(a,b){return a.v-b.v}).map(function(x){return x.h}).join('')+'</tbody></table></div>'}
 function allTopics(){var m={};ST.forEach(function(s){for(var k in s.topics)m[k]=1});return Object.keys(m).sort(function(a,b){return a.localeCompare(b,undefined,{numeric:true})})}
 function one(s){
- $('out').innerHTML='<div class="tools no-print"><button type="button" class="quiet" id="back">All students</button><button type="button" class="quiet" id="pr">Print</button>'+(ask?'<span>Delete all saved work for '+esc(s.name)+'? This cannot be undone.</span><button type="button" id="delY">Yes, delete</button><button type="button" class="quiet" id="delN">Cancel</button>':'<button type="button" class="quiet" id="del">Delete this student</button>')+'</div><h2>'+esc(s.name)+'</h2><p>'+esc(s.email)+' &middot; '+esc(CDG.rankOf(s.xp).name)+' &middot; '+s.xp+' XP &middot; '+s.badges+' badges</p>'+
+ $('out').innerHTML='<div class="tools no-print"><button type="button" class="quiet" id="back">All students</button><button type="button" class="quiet" id="pr">Print</button>'+(!ME.listed?'':ask?'<span>Delete all saved work for '+esc(s.name)+'? This cannot be undone.</span><button type="button" id="delY">Yes, delete</button><button type="button" class="quiet" id="delN">Cancel</button>':'<button type="button" class="quiet" id="del">Delete this student</button>')+'</div><h2>'+esc(s.name)+'</h2><p>'+esc(s.email)+' &middot; '+esc(CDG.rankOf(s.xp).name)+' &middot; '+s.xp+' XP &middot; '+s.badges+' badges</p>'+
  '<h3>Strengths by AMCA category</h3>'+PROG.catTable(s.cats)+'<h3>Topics</h3>'+PROG.topicTable(s.topics)+'<h3>Work</h3>'+PROG.workTable(s.work);
 }
 function del(s){var d=ACCT.db().collection('progress').doc(s.id);msg('Deleting...');
@@ -102,7 +112,7 @@ function csv(){var ks=allTopics(),q=function(v){v=String(v==null?'':v);if(/^[=+\
 $('out').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var s=ST.filter(function(x){return x.id===open})[0];
  if(b.dataset.view){view=b.dataset.view;draw()}else if(b.dataset.more){miss.all[b.dataset.more]=true;draw()}else if(b.dataset.open){open=b.dataset.open;ask=false;draw();scrollTo(0,0)}else if(b.id==='back'){open=null;draw()}else if(b.id==='pr')print();else if(b.id==='re')load();else if(b.id==='csv')csv();else if(b.id==='del'){ask=true;draw()}else if(b.id==='delN'){ask=false;draw()}else if(b.id==='delY')del(s)});
 $('out').addEventListener('change',function(e){if(e.target.id==='mOnly'){miss.only=e.target.value;miss.all.q=false;draw();$('mOnly').focus()}else if(e.target.id==='mDays'){miss.days=+e.target.value;miss.all.s=false;draw();$('mDays').focus()}else if(e.target.id==='sort'){sort=e.target.value;draw()}else if(e.target.id==='scope'){scope=e.target.value;try{localStorage.setItem('clinicday1_scope',scope)}catch(x){}pick(++run).catch(function(x){msg('Could not load: '+((x&&x.message)||x))})}});
-var who='-';function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}}ACCT.onChange(check);check();
+var who='-';function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}TEACH.panel($('teachers'))}ACCT.onChange(check);check();
 })();
 </script>
 </body>

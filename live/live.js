@@ -161,19 +161,15 @@
       var el = $('tArea'); if (!el) return;
       if (!ok) return;
       $('teachF').hidden = false;
-      el.innerHTML = '<button type="button" id="tNew">Start a new clinic</button><h3>Your clinics</h3><div id="tList"><p class="small">Loading...</p></div>' +
-        '<details><summary>Add another teacher</summary><label for="tAdd">Their Google email</label><input id="tAdd" type="email" autocomplete="off"><button type="button" class="quiet" id="tAddB">Add teacher</button></details>';
+      el.innerHTML = '<button type="button" id="tNew">Start a new clinic</button><h3>Your clinics</h3><div id="tList"><p class="small">Loading...</p></div>';
       $('tNew').addEventListener('click', function () { teacherStart(null); });
-      $('tAddB').addEventListener('click', function () {
-        var e = low($('tAdd').value);
-        if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]+$/.test(e)) return setMsg('Type a full email address.', 1);
-        db.collection('teacherEmails').doc(e).set({ addedBy: gUser().email.toLowerCase(), at: Date.now() }).then(function () { $('tAdd').value = ''; setMsg(e + ' can now sign in as a teacher.'); }, function (x) { setMsg('Could not add: ' + errText(x), 1); });
-      });
-      db.collection('clinics').where('teacherUid', '==', uid).get().then(function (qs) {
+      // Only the admin may list every clinic. Everyone else is refused and lists their own.
+      var all = db.collection('clinics');
+      all.get().catch(function () { return all.where('teacherUid', '==', uid).get(); }).then(function (qs) {
         var rows = qs.docs.map(function (d) { return Object.assign({ code: d.id }, d.data()); }).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
         var l = $('tList'); if (!l) return;
         l.innerHTML = rows.length ? '<ul class="clist">' + rows.map(function (c) {
-          return '<li><button type="button" class="quiet" data-go="' + esc(c.code) + '">Open ' + esc(c.code) + '</button> <button type="button" class="link small" data-del="' + esc(c.code) + '">Delete</button> <span class="small">started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + (c.open === false ? ' · closed to new students' : '') + '</span></li>';
+          return '<li><button type="button" class="quiet" data-go="' + esc(c.code) + '">Open ' + esc(c.code) + '</button> <button type="button" class="link small" data-del="' + esc(c.code) + '">Delete</button> <span class="small">' + (c.teacherUid === uid ? '' : esc(c.teacherName || 'Another teacher') + ', ') + 'started ' + esc(new Date(c.createdAt || 0).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })) + (c.open === false ? ' · closed to new students' : '') + '</span></li>';
         }).join('') + '</ul>' : '<p class="small">No clinics yet.</p>';
         l.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { teacherStart(b.getAttribute('data-go')); }); });
         l.querySelectorAll('[data-del]').forEach(function (b) { b.addEventListener('click', function () {

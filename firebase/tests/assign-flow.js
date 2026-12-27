@@ -10,7 +10,9 @@ const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: '
   await fetch(`http://127.0.0.1:8085/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: 'DELETE' });
   await seed('teacherEmails', 'teach@school.org'); await seed('schoolDomains', 'school.org');
   await new Promise(r => srv.listen(0, r)); const base = 'http://127.0.0.1:' + srv.address().port + '/', b = await chromium.launch({ args: ['--no-proxy-server'] }), errs = [];
-  const open = async (email, name, at = '') => { const c = await b.newContext({ viewport: { width: 1180, height: 900 } }); await c.route(/fonts\.g/, r => r.abort()); await c.route(/gstatic\.com\/firebasejs/, r => r.fulfill({ path: path.join(FB, path.basename(r.request().url())), contentType: 'text/javascript' }));
+  const open = async (email, name, at = '') => { const c = await b.newContext({ viewport: { width: 1180, height: 900 } }); await c.route(/fonts\.g/, r => r.abort());
+    // A made-up admin stands in for the real one. Start the emulator with the same swap in firestore.rules (see README).
+    await c.route(/\/account\.js/, r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'account.js'), 'utf8').replace(/var ADMIN = '[0-9a-f]+'/, "var ADMIN = '" + require('crypto').createHash('sha256').update('boss@school.org').digest('hex') + "'") })); await c.route(/gstatic\.com\/firebasejs/, r => r.fulfill({ path: path.join(FB, path.basename(r.request().url())), contentType: 'text/javascript' }));
     const p = await c.newPage(); p.setDefaultTimeout(9000); p.on('pageerror', e => errs.push(name + ': ' + e.message)); p.q = `?emu=127.0.0.1&temail=${email}&tname=${encodeURIComponent(name)}`; await p.goto(base + at + p.q); await p.waitForFunction(() => ACCT.db()); return p; };
   const shot = async (p, n) => { if (!SHOTS) return; await p.addStyleTag({ content: '.firebase-emulator-warning{display:none!important}' }); await p.mouse.move(0, 0); await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: true }); };
   const signIn = async p => { await p.click('[data-acct-do=in]'); await p.waitForSelector('.acctic'); }, signOut = async p => { await p.click('.acctic'); await p.click('[data-acct-do=out]'); await p.waitForSelector('[data-acct-do=in]'); }, xp = p => p.evaluate(() => CDG.get(ACCT.id()).xp);
@@ -68,6 +70,40 @@ const seed = (c, id) => fetch(`${DB}/${c}?documentId=${id}`, { ...own, method: '
     await S.click('[data-leave]'); await S.click('[data-leave]'); await S.waitForFunction(() => !document.querySelector('.asin')); check('a student can leave', await S.locator('#assign li').count() === 0);
     await T.click('#lock'); await T.waitForFunction(() => /New students cannot join/.test(document.querySelector('#out').textContent)); await N.fill('#ascode', code); await N.click('.asjoin button'); await N.waitForFunction(() => /not taking new students/.test(document.querySelector('#assign').textContent)); check('a closed class takes no new students', true);
     await T.click('#delc'); await T.click('#delc'); await T.waitForFunction(() => document.querySelector('h2').textContent === 'Period 5'); await T.click('#delc'); await T.click('#delc'); await T.waitForFunction(() => /Class deleted/.test(document.querySelector('#msg').textContent)); check('a teacher can delete a class', true);
+  }
+  if (!process.env.OLD_RULES) { // Teachers see only their own classes, co-teachers see one class, and only the admin manages teachers.
+    const has = (p, re) => p.waitForFunction(r => new RegExp(r).test(document.querySelector('main').textContent), re).then(() => true, () => false);
+    const make = async (p, n) => { await p.waitForSelector('#newc'); await p.fill('#cname', n); await p.click('#newc button'); await p.waitForFunction(n => [...document.querySelectorAll('h2')].some(h => h.textContent === n), n); return p.textContent('.code'); };
+    const join = async (p, code) => { await p.goto(base + p.q); await p.waitForSelector('#assign:not([hidden])'); if (!await p.isVisible('#ascode')) await p.click('#assign summary'); await p.fill('#ascode', code); await p.click('.asjoin button:last-of-type'); await p.waitForFunction(() => /You joined/.test(document.querySelector('#assign').textContent)); };
+    const T = await open('teach@school.org', 'Ms Teach', 'assignments.html'); await signIn(T); const c1 = await make(T, 'Morning');
+    const T2 = await open('t2@school.org', 'Mr Two', 'assignments.html'); await signIn(T2); const c2 = await make(T2, 'Afternoon');
+    const A = await open('cat@school.org', 'Cat Ames'); await signIn(A); await join(A, c1); await A.evaluate(() => ACCT.round('EKG: Leads', [{ s: 'V1', ok: true }])); await sent(A);
+    const B = await open('dee@school.org', 'Dee Boyd'); await signIn(B); await join(B, c2); await B.evaluate(() => ACCT.round('EKG: Leads', [{ s: 'V1', ok: false }])); await sent(B);
+    const L = await open('eli@school.org', 'Eli Cole'); await signIn(L); await L.evaluate(() => ACCT.round('EKG: Leads', [{ s: 'V1', ok: true }])); await sent(L);
+    await T.goto(base + 'board.html' + T.q); check('a teacher sees their own student', await has(T, 'Cat Ames')); const all = await T.textContent('main'); check('and no one from another class or from no class', !/Dee Boyd|Eli Cole|Ana Diaz/.test(all), all); await shot(T, 'r-board');
+    check('a teacher who is not the admin cannot manage teachers', !await T.isVisible('#teachers'));
+    await T.click('[data-open]'); await T.click('#del'); check('a listed teacher can still delete their student', await T.isVisible('#delY')); await T.click('#delN');
+    // co-teacher: not on the teacher list
+    const H = await open('helper@school.org', 'Hal Per', 'assignments.html'); await signIn(H); check('before being named, a helper is not let in', await has(H, 'not on the teacher list'));
+    await T.goto(base + 'assignments.html' + T.q); await T.waitForSelector('#newco'); const co = async e => { await T.fill('#coemail', e); await T.click('#newco button'); };
+    await co('cat@school.org'); check('a student cannot be named co-teacher', await has(T, 'is a student in this class'));
+    await co('Helper@school.org'); check('the owner adds a co-teacher', await has(T, 'helper@school.org Remove')); await shot(T, 'r-co');
+    await H.reload(); await H.waitForSelector('.code'); check('the co-teacher sees that class only', await H.textContent('.code') === c1 && !/Afternoon/.test(await H.textContent('main')));
+    check('the co-teacher cannot make or delete classes or name co-teachers', !await H.locator('#newc, #delc, #newco').count());
+    const due = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); await H.selectOption('#what', { label: 'EKG lab' }); await H.fill('#due', due); await H.click('#newa button'); check('the co-teacher can assign', await has(H, 'EKG lab, due'));
+    await H.goto(base + 'board.html' + H.q); check('the co-teacher sees the class progress', await has(H, 'Cat Ames') && !/Dee Boyd/.test(await H.textContent('main')));
+    await H.click('[data-open]'); check('the co-teacher cannot delete a student record', !await H.isVisible('#del'));
+    await H.goto(base + H.q); await H.waitForSelector('.tkteach:not([hidden])'); check('the co-teacher gets the teacher buttons, not the admin one', !await H.isVisible('.tkadmin'));
+    await T.click('[data-uncot]'); await T.click('[data-uncot]'); await T.waitForFunction(() => !document.querySelector('[data-uncot]')); await H.goto(base + 'board.html' + H.q); check('removing a co-teacher ends their access', await has(H, 'not on the teacher list'));
+    // admin
+    const M = await open('boss@school.org', 'The Admin'); await signIn(M); await M.waitForSelector('.tkadmin:not([hidden])'); check('the admin has a Manage teachers button', true);
+    await M.click('.tkadmin'); await M.goto(base + 'assignments.html' + M.q + '#addteacher'); await M.waitForSelector('#teachers:not([hidden]) li'); check('the admin sees every class', await has(M, '(?=[\\s\\S]*Morning)(?=[\\s\\S]*Afternoon)'), await M.textContent('main'));
+    check('and can manage one that is not theirs', await M.locator('#delc').count() === 1 && await M.locator('#newco').count() === 1);
+    await M.fill('#teachers input', 'New@school.org'); await M.click('#teachers form button'); check('the admin adds a teacher', await has(M, 'new@school.org can now sign in as a teacher'), await M.textContent('#teachers') + ' | ' + await M.textContent('#msg')); await shot(M, 'r-admin');
+    await M.setViewportSize({ width: 390, height: 800 }); check('the teacher list fits a phone', await fits(M));
+    const rm = M.locator('[data-remove="new@school.org"]'); await rm.click(); await rm.click(); check('the admin removes a teacher', await has(M, 'new@school.org is no longer a teacher'));
+    check('the admin cannot remove themself', !await M.locator('[data-remove="boss@school.org"]').count());
+    await M.goto(base + 'board.html' + M.q); check('the admin sees every student, in a class or not', await has(M, 'Cat Ames') && /Dee Boyd/.test(await M.textContent('main')) && /Eli Cole/.test(await M.textContent('main'))); await shot(M, 'r-board-admin');
   }
   check('no script errors', !errs.length, errs.join(' | ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })();

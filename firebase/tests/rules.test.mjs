@@ -1,11 +1,19 @@
 import { initializeTestEnvironment, assertSucceeds, assertFails } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { doc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, collection, query, where } from 'firebase/firestore';
 import test, { before, after, beforeEach } from 'node:test';
 
 let env;
+// The real admin is named in the rules by a hash of their email. The tests put a made-up admin in its place.
+function testRules() {
+  const r = readFileSync(process.env.RULES || new URL('../firestore.rules', import.meta.url), 'utf8');
+  const out = r.replace(/'[0-9a-f]{64}'/, "'" + createHash('sha256').update('boss@school.org').digest('hex') + "'");
+  if (out === r) throw new Error('no admin hash found in the rules');
+  return out;
+}
 before(async () => {
-  env = await initializeTestEnvironment({ projectId: 'demo-clinic', firestore: { host: '127.0.0.1', port: 8085, rules: readFileSync(process.env.RULES || new URL('../firestore.rules', import.meta.url), 'utf8') } });
+  env = await initializeTestEnvironment({ projectId: 'demo-clinic', firestore: { host: '127.0.0.1', port: 8085, rules: testRules() } });
 });
 after(async () => { await env.cleanup(); });
 beforeEach(async () => {
@@ -41,12 +49,82 @@ test('only listed, verified Google emails are teachers', async () => {
   await assertFails(setDoc(doc(tdb('y', 'teach@school.org', false), 'clinics/CCCC22'), { teacherUid: 'y', open: true }));
   await assertFails(setDoc(doc(db('z'), 'clinics/DDDD22'), { teacherUid: 'z', open: true }));
 });
-test('teacher list: own email readable, students cannot add themselves, teachers can add others', async () => {
-  await assertSucceeds(getDoc(doc(tdb('teach'), 'teacherEmails/teach@school.org')));
-  await assertFails(getDoc(doc(tdb('x', 'kid@school.org'), 'teacherEmails/teach@school.org')));
-  await assertFails(setDoc(doc(tdb('x', 'kid@school.org'), 'teacherEmails/kid@school.org'), { at: 1 }));
-  await assertSucceeds(setDoc(doc(tdb('teach'), 'teacherEmails/new@school.org'), { addedBy: 'teach@school.org', at: 1 }));
-  await assertFails(deleteDoc(doc(tdb('teach'), 'teacherEmails/teach@school.org')));
+test('teacher list: only the admin adds and removes teachers', async () => {
+  const boss = tdb('boss'), t = tdb('teach'), kid = tdb('x', 'kid@school.org');
+  await assertSucceeds(getDoc(doc(t, 'teacherEmails/teach@school.org')));
+  await assertFails(getDoc(doc(kid, 'teacherEmails/teach@school.org')));
+  await assertFails(setDoc(doc(kid, 'teacherEmails/kid@school.org'), { at: 1 }));
+  await assertFails(setDoc(doc(t, 'teacherEmails/new@school.org'), { addedBy: 'teach@school.org', at: 1 }));
+  await assertFails(deleteDoc(doc(t, 'teacherEmails/t2@school.org')));
+  // The admin can do it before being on the list, then adds themselves.
+  await assertSucceeds(setDoc(doc(boss, 'teacherEmails/boss@school.org'), { addedBy: 'boss@school.org', at: 1 }));
+  await assertSucceeds(setDoc(doc(boss, 'teacherEmails/new@school.org'), { addedBy: 'boss@school.org', at: 1 }));
+  await assertSucceeds(getDocs(collection(boss, 'teacherEmails')));
+  await assertSucceeds(deleteDoc(doc(boss, 'teacherEmails/t2@school.org')));
+  await assertFails(deleteDoc(doc(boss, 'teacherEmails/boss@school.org')));
+  await assertFails(setDoc(doc(tdb('b2', 'boss@school.org', false), 'teacherEmails/z@school.org'), { at: 1 }));
+});
+test('the admin manages every class, record and clinic', async () => {
+  await saved(); await inMyClass('teach', 'AB12CD', false); await setup();
+  const boss = tdb('boss');
+  await assertSucceeds(getDocs(collection(boss, 'progress')));
+  await assertSucceeds(getDocs(collection(boss, 'progress/a/work')));
+  await assertSucceeds(getDocs(collection(boss, 'classrooms')));
+  await assertSucceeds(getDocs(collection(boss, 'classrooms/AB12CD/members')));
+  await assertSucceeds(setDoc(doc(boss, 'classrooms/AB12CD/assignments/x'), task));
+  await assertSucceeds(updateDoc(doc(boss, 'classrooms/AB12CD'), { open: false }));
+  await assertSucceeds(updateDoc(doc(boss, 'classrooms/AB12CD'), { coTeachers: ['helper@school.org'], teacherEmail: 'boss@school.org' }));
+  await assertFails(updateDoc(doc(boss, 'classrooms/AB12CD'), { teacherUid: 'boss' }));
+  await assertSucceeds(getDocs(collection(boss, 'clinics')));
+  await assertSucceeds(getDoc(doc(boss, V)));
+  await assertFails(getDocs(collection(tdb('teach'), 'progress')));
+  await assertFails(getDocs(collection(tdb('teach'), 'classrooms')));
+  await assertFails(setDoc(doc(boss, 'progress/a'), P('a', { xp: 999 })));
+  await assertSucceeds(deleteDoc(doc(boss, 'classrooms/AB12CD/members/a')));
+  await assertSucceeds(deleteDoc(doc(boss, 'progress/a/work/w1')));
+  await assertSucceeds(deleteDoc(doc(boss, 'progress/a')));
+  await assertSucceeds(deleteDoc(doc(boss, 'classrooms/AB12CD')));
+  await assertSucceeds(deleteDoc(doc(boss, 'clinics/K7QM22')));
+});
+// 'helper' is not on the teacher list.
+const helper = () => tdb('helper');
+const addCo = (l = ['helper@school.org']) => updateDoc(doc(tdb('teach'), 'classrooms/AB12CD'), { coTeachers: l, teacherEmail: 'teach@school.org' });
+test('a co-teacher gets that one class, and no more', async () => {
+  await saved(); await inMyClass('teach', 'AB12CD', false);
+  await setDoc(doc(tdb('teach'), 'classrooms/EF34GH'), room('teach'));
+  const h = helper();
+  await assertFails(getDocs(collection(h, 'classrooms/AB12CD/members')));
+  await assertSucceeds(addCo());
+  await assertSucceeds(getDocs(query(collection(h, 'classrooms'), where('coTeachers', 'array-contains', 'helper@school.org'))));
+  await assertSucceeds(getDocs(collection(h, 'classrooms/AB12CD/members')));
+  await assertSucceeds(setDoc(doc(h, 'classrooms/AB12CD/assignments/x'), task));
+  await assertSucceeds(getDocs(collection(h, 'classrooms/AB12CD/assignments')));
+  await assertSucceeds(setDoc(doc(h, 'teacherStudents/helper/students/a'), { code: 'AB12CD' }));
+  await assertSucceeds(getDoc(doc(h, 'progress/a')));
+  await assertSucceeds(getDocs(query(collection(h, 'progress/a/work'), where('at', '>=', 0))));
+  await assertSucceeds(updateDoc(doc(h, 'classrooms/AB12CD'), { open: false }));
+  // Not theirs: the other class, the class itself, its co-teachers, deleting a record, making classes, teachers.
+  await assertFails(getDocs(collection(h, 'classrooms/EF34GH/members')));
+  await assertFails(updateDoc(doc(h, 'classrooms/AB12CD'), { name: 'Mine now' }));
+  await assertFails(updateDoc(doc(h, 'classrooms/AB12CD'), { coTeachers: ['helper@school.org', 'pal@x.org'] }));
+  await assertFails(deleteDoc(doc(h, 'classrooms/AB12CD')));
+  await assertFails(deleteDoc(doc(h, 'progress/a/work/w1')));
+  await assertFails(deleteDoc(doc(h, 'progress/a')));
+  await assertFails(setDoc(doc(h, 'classrooms/ZZ99ZZ'), room('helper')));
+  await assertFails(setDoc(doc(h, 'teacherEmails/pal@school.org'), { at: 1 }));
+  await assertSucceeds(updateDoc(doc(tdb('teach'), 'classrooms/AB12CD'), { coTeachers: [] }));
+  await assertFails(getDoc(doc(h, 'progress/a')));
+  await assertFails(getDocs(collection(h, 'classrooms/AB12CD/members')));
+});
+test('only the owner names co-teachers, and removing the owner ends their access', async () => {
+  await inMyClass();
+  await assertFails(updateDoc(doc(tdb('t2'), 'classrooms/AB12CD'), { coTeachers: ['t2@school.org'] }));
+  await assertFails(updateDoc(doc(tdb('teach'), 'classrooms/AB12CD'), { coTeachers: ['helper@school.org'], teacherEmail: 't2@school.org' }));
+  await addCo();
+  await assertSucceeds(getDocs(collection(helper(), 'classrooms/AB12CD/members')));
+  await assertSucceeds(deleteDoc(doc(tdb('boss'), 'teacherEmails/teach@school.org')));
+  await assertFails(getDocs(collection(helper(), 'classrooms/AB12CD/members')));
+  await assertFails(getDocs(collection(tdb('teach'), 'classrooms/AB12CD/members')));
 });
 test('a teacher lists only their own clinics', async () => {
   await setDoc(doc(tdb('teach'), 'clinics/AAAA22'), { teacherUid: 'teach', open: true });
@@ -240,13 +318,51 @@ test('progress: any verified Google account, with its own email and known fields
   await assertFails(setDoc(doc(db('a'), 'progress/a'), P('a', { dob: '1/1/2009' })));
   await assertFails(setDoc(doc(db('a'), 'progress/a/work/w1'), W({ mode: 'graded' })));
 });
-test('progress: teachers read and delete everyone, but do not edit', async () => {
-  await setDoc(doc(db('a'), 'progress/a'), P('a')); await setDoc(doc(db('a'), 'progress/a/work/w1'), W());
-  await assertSucceeds(getDocs(collection(tdb('teach'), 'progress')));
+// A class of the teacher 'uid' with student 'a' in it, and the entry that links the two.
+async function inMyClass(uid = 'teach', code = 'AB12CD', link = true) {
+  await setDoc(doc(tdb(uid), 'classrooms/' + code), room(uid));
+  await setDoc(doc(db('a'), `classrooms/${code}/members/a`), me('a'));
+  if (link) await setDoc(doc(tdb(uid), `teacherStudents/${uid}/students/a`), { code });
+}
+const saved = async () => { await setDoc(doc(db('a'), 'progress/a'), P('a')); await setDoc(doc(db('a'), 'progress/a/work/w1'), W()); };
+test('progress: a teacher reads and deletes only students in their own class, and does not edit', async () => {
+  await saved(); await inMyClass();
+  await assertSucceeds(getDoc(doc(tdb('teach'), 'progress/a')));
   await assertSucceeds(getDocs(collection(tdb('teach'), 'progress/a/work')));
+  await assertSucceeds(getDocs(query(collection(tdb('teach'), 'progress/a/work'), where('at', '>=', 0))));
+  await assertFails(getDocs(collection(tdb('teach'), 'progress')));
   await assertFails(setDoc(doc(tdb('teach'), 'progress/a'), P('a', { xp: 999 })));
   await assertSucceeds(deleteDoc(doc(tdb('teach'), 'progress/a/work/w1')));
   await assertSucceeds(deleteDoc(doc(tdb('teach'), 'progress/a')));
+});
+test('progress: a teacher cannot see a student who did not join their class', async () => {
+  await saved();
+  const t = tdb('teach'), t2 = tdb('t2');
+  await assertFails(getDoc(doc(t, 'progress/a')));
+  await assertFails(getDocs(collection(t, 'progress')));
+  await assertFails(getDocs(collection(t, 'progress/a/work')));
+  await assertFails(deleteDoc(doc(t, 'progress/a')));
+  await inMyClass();
+  // Another teacher, even with a made-up link entry, gets nothing.
+  await assertFails(getDoc(doc(t2, 'progress/a')));
+  await assertFails(getDocs(collection(t2, 'progress/a/work')));
+  await assertFails(deleteDoc(doc(t2, 'progress/a/work/w1')));
+  await assertFails(setDoc(doc(t2, 'teacherStudents/t2/students/a'), { code: 'AB12CD' }));
+  await assertFails(setDoc(doc(t2, 'teacherStudents/teach/students/a'), { code: 'AB12CD' }));
+  await setDoc(doc(t2, 'classrooms/ZZ99ZZ'), room('t2'));
+  await assertFails(setDoc(doc(t2, 'teacherStudents/t2/students/a'), { code: 'ZZ99ZZ' }));
+  await assertFails(getDoc(doc(t2, 'progress/a')));
+});
+test('progress: access ends when the student leaves, and students cannot make links', async () => {
+  await saved(); await inMyClass();
+  await assertFails(setDoc(doc(db('a'), 'teacherStudents/teach/students/a'), { code: 'AB12CD' }));
+  await assertFails(setDoc(doc(db('b'), 'teacherStudents/b/students/a'), { code: 'AB12CD' }));
+  await deleteDoc(doc(db('a'), 'classrooms/AB12CD/members/a'));
+  await assertFails(getDoc(doc(tdb('teach'), 'progress/a')));
+  await assertFails(getDocs(collection(tdb('teach'), 'progress/a/work')));
+  // Still in a second class of the same teacher: the teacher points the entry at it.
+  await inMyClass('teach', 'EF34GH');
+  await assertSucceeds(getDoc(doc(tdb('teach'), 'progress/a')));
 });
 
 // ---------- Class assignments ----------

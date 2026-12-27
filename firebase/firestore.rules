@@ -14,13 +14,36 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // A class owner can name any Google account as co-teacher of that one class. It works while the owner
+    // is still a teacher, so removing a teacher also ends the access they gave.
+    function coTeaches(c) {
+      return isGoogle() && myEmail().lower() in c.get('coTeachers', [])
+        && exists(/databases/$(database)/documents/teacherEmails/$(c.get('teacherEmail', 'none')));
+    }
+    // Whether the signed-in person owns or co-teaches the class with this code.
+    function teaches(code) {
+      return isAdmin()
+        || (isTeacher() && get(/databases/$(database)/documents/classrooms/$(code)).data.teacherUid == me())
+        || coTeaches(get(/databases/$(database)/documents/classrooms/$(code)).data);
+    }
+
     // ---------- Student progress (account.js, board.html) ----------
     // progress/{uid} is one student's XP and badges. work/{id} is one finished shift or module round.
     // Any Google account with a verified email can save. Each person reads and writes only their own.
-    // Listed teachers read everyone's and can delete it.
+    // A teacher or co-teacher reads the records of students in their own classes. A listed teacher can also delete them.
     match /progress/{uid} {
       function mine() { return isGoogle() && me() == uid; }
-      allow read: if mine() || isTeacher();
+      // teacherStudents names the class that links them. The student must still be in it, and it must be this teacher's.
+      function myStudent() {
+        return isGoogle()
+          && exists(/databases/$(database)/documents/teacherStudents/$(me())/students/$(uid))
+          && exists(/databases/$(database)/documents/classrooms/$(linked())/members/$(uid))
+          && teaches(linked());
+      }
+      function linked() { return get(/databases/$(database)/documents/teacherStudents/$(me())/students/$(uid)).data.code; }
+      // Only the admin can pull every record at once.
+      allow get: if mine() || isAdmin() || myStudent();
+      allow list: if isAdmin();
       allow create, update: if mine()
         && request.resource.data.keys().hasOnly(['name', 'email', 'xp', 'game', 'updatedAt'])
         && request.resource.data.email == myEmail().lower()
@@ -28,9 +51,9 @@ service cloud.firestore {
         && request.resource.data.xp is number
         && request.resource.data.game is string && request.resource.data.game.size() < 40000
         && request.resource.data.updatedAt is number;
-      allow delete: if isTeacher();
+      allow delete: if isAdmin() || (isTeacher() && myStudent());
       match /work/{id} {
-        allow read: if mine() || isTeacher();
+        allow read: if mine() || isAdmin() || myStudent();
         allow create, update: if mine()
           && request.resource.data.keys().hasOnly(['at', 'what', 'mode', 'done', 'secs', 'away', 'groups', 'missed'])
           && request.resource.data.at is number
@@ -38,20 +61,23 @@ service cloud.firestore {
           && request.resource.data.mode in ['shift', 'practice']
           && request.resource.data.groups is list && request.resource.data.groups.size() <= 80
           && request.resource.data.missed is list && request.resource.data.missed.size() <= 100;
-        allow delete: if isTeacher();
+        allow delete: if isAdmin() || (isTeacher() && myStudent());
       }
     }
 
     // ---------- Class assignments (assign.js, assignments.html) ----------
-    // classrooms/{code} is one teacher's class. The code is the document ID, and students get in only by
-    // knowing it: nobody but the owner can list classes. Assignments are read only by that class.
+    // classrooms/{code} is one teacher's class, plus any co-teachers the owner names. The code is the document ID,
+    // and students get in only by knowing it: only its teachers can list a class. Assignments are read only by that class.
     // Finished work is not stored here: it is read from progress/{uid}/work above.
     match /classrooms/{code} {
       function room() { return get(/databases/$(database)/documents/classrooms/$(code)).data; }
-      function ownsRoom() { return isTeacher() && room().teacherUid == me(); }
+      // The owner or a co-teacher.
+      function runsRoom() { return teaches(code); }
       function inRoom() { return isGoogle() && exists(/databases/$(database)/documents/classrooms/$(code)/members/$(me())); }
       function goodRoom() {
-        return request.resource.data.keys().hasOnly(['teacherUid', 'teacherName', 'name', 'open', 'at'])
+        return request.resource.data.keys().hasOnly(['teacherUid', 'teacherName', 'name', 'open', 'at', 'coTeachers', 'teacherEmail'])
+          && request.resource.data.get('teacherEmail', myEmail().lower()) == myEmail().lower()
+          && request.resource.data.get('coTeachers', []) is list && request.resource.data.get('coTeachers', []).size() <= 10
           && request.resource.data.teacherUid == me()
           && request.resource.data.teacherName is string && request.resource.data.teacherName.size() <= 80
           && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
@@ -59,10 +85,24 @@ service cloud.firestore {
       }
       // Anyone signed in who has the code can see the class name before joining.
       allow get: if isGoogle();
+      allow list: if isAdmin();
       allow list: if isTeacher() && resource.data.teacherUid == me();
+      allow list: if isGoogle() && myEmail().lower() in resource.data.coTeachers;
       allow create: if isTeacher() && code.matches('^[A-Z0-9]{6}$') && goodRoom();
       allow update: if isTeacher() && resource.data.teacherUid == me() && goodRoom();
-      allow delete: if isTeacher() && resource.data.teacherUid == me();
+      // A co-teacher can open or close the class to new students. Only the owner changes anything else.
+      allow update: if coTeaches(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['open'])
+        && request.resource.data.open is bool;
+      // The admin can manage anyone's class, without taking it over: the owner and the class's age stay as they are.
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'open', 'coTeachers', 'teacherEmail'])
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 60
+        && request.resource.data.open is bool
+        && request.resource.data.get('coTeachers', []) is list && request.resource.data.get('coTeachers', []).size() <= 10
+        && (request.resource.data.get('teacherEmail', '') == resource.data.get('teacherEmail', '')
+            || request.resource.data.teacherEmail == myEmail().lower());
+      allow delete: if isAdmin() || (isTeacher() && resource.data.teacherUid == me());
 
       match /members/{uid} {
         function goodStudent() {
@@ -73,17 +113,17 @@ service cloud.firestore {
             && request.resource.data.at is number;
         }
         // Students see only their own entry, not who else is in the class.
-        allow get: if (signedIn() && me() == uid) || ownsRoom();
-        allow list: if ownsRoom();
+        allow get: if (signedIn() && me() == uid) || runsRoom();
+        allow list: if runsRoom();
         allow create: if goodStudent()
           && exists(/databases/$(database)/documents/classrooms/$(code)) && room().open == true;
         allow update: if goodStudent();
-        allow delete: if (signedIn() && me() == uid) || ownsRoom();
+        allow delete: if (signedIn() && me() == uid) || runsRoom();
       }
 
       match /assignments/{id} {
-        allow read: if inRoom() || ownsRoom();
-        allow create, update: if ownsRoom()
+        allow read: if inRoom() || runsRoom();
+        allow create, update: if runsRoom()
           && request.resource.data.keys().hasOnly(['title', 'match', 'exact', 'go', 'due', 'at'])
           && request.resource.data.title is string && request.resource.data.title.size() <= 120
           && request.resource.data.match is string && request.resource.data.match.size() > 0 && request.resource.data.match.size() <= 120
@@ -91,7 +131,7 @@ service cloud.firestore {
           && request.resource.data.go is string && request.resource.data.go.size() <= 60
           && request.resource.data.due is string && request.resource.data.due.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
           && request.resource.data.at is number;
-        allow delete: if ownsRoom();
+        allow delete: if runsRoom();
       }
     }
 
@@ -104,20 +144,34 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is number;
     }
 
+    // Written by a teacher for each student in their own classes (teachers.js). It lets the rules above find the class.
+    match /teacherStudents/{tid}/students/{uid} {
+      allow read, delete: if isGoogle() && me() == tid;
+      allow create, update: if isGoogle() && me() == tid
+        && request.resource.data.keys().hasOnly(['code']) && request.resource.data.code is string
+        && exists(/databases/$(database)/documents/classrooms/$(request.resource.data.code)/members/$(uid))
+        && teaches(request.resource.data.code);
+    }
+
     // ---------- Live clinic ----------
     // Nothing under config is readable or writable from the app.
     match /config/{doc} {
       allow read, write: if false;
     }
 
-    // Teachers sign in with Google. A teacher is anyone whose Google email has a
+    // Teachers sign in with Google. A teacher is the admin, or anyone whose Google email has a
     // document in teacherEmails (document ID = the email, lower case).
-    // Ken adds the first one in the Firebase console; teachers can then add others from the app.
+    // There are three levels of access. The admin adds and removes teachers and manages every class, record and
+    // clinic. A teacher makes classes and reaches only the students in them. A co-teacher reaches one class. The admin is named by the SHA-256 of the
+    // email address, lower case, so the address itself is not in this public file.
     function myEmail() { return request.auth.token.email; }
+    function isAdmin() {
+      return isGoogle()
+        && hashing.sha256(myEmail().lower()).toHexString().lower() == 'afffde5acb98dd589090e82a800226693b51e19c0d03565e315b5d9abb776bc6';
+    }
     function isTeacher() {
-      return signedIn() && request.auth.token.email_verified == true
-        && myEmail() is string
-        && exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower()));
+      return isGoogle()
+        && (isAdmin() || exists(/databases/$(database)/documents/teacherEmails/$(myEmail().lower())));
     }
     // Everyone else signs in with Google too. Any account with a verified email can save progress,
     // and can join a clinic if they have its code.
@@ -133,10 +187,10 @@ service cloud.firestore {
     match /teacherEmails/{email} {
       allow get: if signedIn() && myEmail() is string && myEmail().lower() == email;
       allow list: if isTeacher();
-      allow create: if isTeacher() && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]+$')
+      allow create: if isAdmin() && email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+[.][a-z]+$')
         && request.resource.data.keys().hasOnly(['addedBy', 'at']);
       allow update: if false;
-      allow delete: if isTeacher() && email != myEmail().lower();
+      allow delete: if isAdmin() && email != myEmail().lower();
     }
 
     // The clinics each person has joined, so they can get back in from any computer. This only fills their
@@ -152,13 +206,14 @@ service cloud.firestore {
     // by knowing it: there is no list of clinics for anyone but the owner.
     match /clinics/{code} {
       function clinic() { return get(/databases/$(database)/documents/clinics/$(code)).data; }
-      function ownsClinic() { return isTeacher() && clinic().teacherUid == me(); }
+      function ownsClinic() { return isAdmin() || (isTeacher() && clinic().teacherUid == me()); }
       function memberPath() { return /databases/$(database)/documents/clinics/$(code)/members/$(me()); }
       function isMember() { return signedIn() && exists(memberPath()); }
       function myRole() { return get(memberPath()).data.role; }
 
       allow get: if isMember() || ownsClinic();
-      // A teacher can list their own clinics to come back to them.
+      // A teacher can list their own clinics to come back to them. The admin can list them all.
+      allow list: if isAdmin();
       allow list: if isTeacher() && resource.data.teacherUid == me();
       // Lets a teacher check that a new code is free. Teachers only, so nobody else can test codes with it.
       allow get: if isTeacher() && resource == null;
