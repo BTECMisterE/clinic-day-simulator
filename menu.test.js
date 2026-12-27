@@ -110,7 +110,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
   }
   { // Every graded step counts toward one AMCA category, and every skill is saved under its own name.
     const ids = require('fs').readFileSync(path.join(__dirname, 'progress.js'), 'utf8').match(/id: '[\d.]+'/g).map(x => x.slice(5, -1)), seen = {}, odd = [], names = new Set(), SKN = await p.evaluate(() => document.querySelectorAll('#skp input[type=checkbox]').length);
-    const runs = [['all'], ['visit'], ['bp'], ['day'], ...[...Array(Math.ceil(SKN / 8)).keys()].map(i => ['pick', i * 8])]; await Promise.all(runs.map(async ([set, from]) => {
+    const runs = [['all'], ['visit'], ['room'], ['bp'], ['day'], ...[...Array(Math.ceil(SKN / 8)).keys()].map(i => ['pick', i * 8])]; await Promise.all(runs.map(async ([set, from]) => {
       const q = await open({ as: 'c' + set + (from || 0) }); await q.click(`[data-set=${set}]`); if (set === 'pick') for (let i = from; i < Math.min(SKN, from + 8); i++) await q.check('#sk_' + i); await q.click('#f button:text("Start")');
       for (let i = 0; i < 60 && !await q.isVisible('#vEnd'); i++) await q.click(await q.isVisible('#nx') ? '#nx' : '#fin');
       for (const g of await q.evaluate(() => Object.values(Object.values(JSON.parse(localStorage.getItem('clinicday1_out')))[0])[0].groups)) { let n = 0; for (const k in g.a) { n += g.a[k][1]; seen[k] = 1; if (!ids.includes(k)) odd.push(g.l + ' ' + k); } if (n !== g.n) odd.push(g.l + ' ' + n + ' of ' + g.n); if (set === 'pick') names.add(g.l); } await q.context().close(); }));

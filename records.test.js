@@ -10,7 +10,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
   const bad = await p.evaluate(f => T_('(' + f + ')()'), String(() => {
     const out = new Set(), D = s => { const [m, d, y] = s.split('/').map(Number); return new Date(y, m - 1, d); }, date = (s, w, day) => { if (s === 'Hospital record') return; const t = D(s); if (isNaN(t)) out.add(w + ': bad date ' + s); if (t >= new Date(2027, 0, 4)) out.add(w + ': not in the past ' + s); if (day && (t.getDay() % 6 === 0 || RECORDS.CLOSED.includes(s))) out.add(w + ': office closed ' + s); };
     let seen = new Set(), n = 0; const keep = S;
-    const sets = [['visit'], ['day'], ['all'], ['vital'], ['bp'], ['oops'], ['free'], ...SK.map((_, i) => ['pick', [i]])];
+    const sets = [['visit'], ['day'], ['all'], ['vital'], ['bp'], ['oops'], ['room'], ['free'], ...SK.map((_, i) => ['pick', [i]])];
     for (const [set, picks] of sets) for (let sd = 0; sd < (set === 'pick' ? 4 : set === 'visit' ? 900 : 40); sd++) {
       S = build('1', 'learn', set, picks || [], sd * 97 + 3); const dup = {};
       S.db.p.forEach(x => {

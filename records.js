@@ -276,5 +276,5 @@ function calls(R, esc) {
   return '<h3 style="margin-top:14px">Earlier calls</h3>' + R.c.map(function (x) { return '<div class="note"><b>' + esc(x[0]) + ': ' + esc(x[1]) + ' (' + esc(x[2]) + ')</b><br>Asked about: ' + esc(x[3]) + '<br>' + (x.length > 6 ? 'Authorized: ' + (x[6] ? 'Yes' : 'No') + '. ' : '') + 'Done: ' + esc(x[4]) + '.<br>' + esc(x[5]) + '</div>'; }).join('');
 }
 if (window.document && document.head) { var css = document.createElement('style'); css.textContent = '.pv{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:8px 0}.pv summary{cursor:pointer;min-height:28px}.pv p{margin-top:6px}.prt{width:100%;border-collapse:collapse;margin:8px 0}.prt td,.prt th{vertical-align:top;text-align:left;padding:7px 12px 7px 0;border-bottom:1px solid var(--line);overflow-wrap:normal}'; document.head.appendChild(css); }
-return { BASE: BASE, room: roomRec, WHY: WHY, CLOSED: CLOSED, assign: assign, get: get, results: results, visits: visits, referrals: referrals, calls: calls };
+return { BASE: BASE, room: roomRec, FEM: FEM, WHY: WHY, CLOSED: CLOSED, assign: assign, get: get, results: results, visits: visits, referrals: referrals, calls: calls };
 })();

@@ -8,6 +8,7 @@ window.MENU = [
   { group: 'Clinical skills', items: [
     { set: 'vital', amca: '3.04', name: 'Vital signs', text: 'Take and chart 5 vital signs.', ch: 'Ch. 13', icon: 'heart' },
     { set: 'bp', amca: '3.04', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
+    { set: 'room', amca: '3.04', name: 'Rooming practice', text: 'Room 4 patients in a row: interview, vital signs, charting and codes. 72 cases.', ch: 'Ch. 13', icon: 'person' },
     { href: 'phlebotomy/', amca: '3.03', name: 'Phlebotomy lab', text: 'Tube colors, order of draw and a full blood draw.', ch: 'Ch. 24', icon: 'tube' },
     { href: 'ekg/', amca: '3.02', name: 'EKG lab', text: 'Lead placement, tracing problems, rhythm strips and a full 12-lead.', ch: 'Ch. 25', icon: 'ekg' },
     { href: 'specimens/', name: 'Specimen testing lab', text: 'Urine dipstick, strep and flu swabs, finger-stick glucose and stool cards.', ch: 'Ch. 24', icon: 'cup', did: 'Specimens: ', amca: '3.03' },
