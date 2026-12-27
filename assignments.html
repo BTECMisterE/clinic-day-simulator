@@ -21,6 +21,7 @@ details{border:1px solid #b9b9be;border-radius:10px;padding:10px 14px;margin:10p
 fieldset{border:0;padding:0;margin:0}.visits{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:4px 16px;margin-top:8px}
 .visits label{display:flex;gap:10px;align-items:flex-start;font-size:15px;padding:6px 0;cursor:pointer}.visits input{width:22px;height:22px;min-height:0;margin:0;flex:none}.visits span{font-weight:400;font-size:14px;color:#55555c;display:block}
 .ok{color:#22682a;font-weight:600}.bad{color:#a3161d;font-weight:600}.small{font-size:14px;color:#55555c}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#teachers li{margin:6px 0}
 @media print{.bar,.no-print,[data-acct]{display:none!important}main{padding:0}}
 </style>
 </head>
@@ -31,11 +32,13 @@ fieldset{border:0;padding:0;margin:0}.visits{display:grid;grid-template-columns:
 <div data-acct="teacher"></div>
 <p id="msg" role="status">Loading...</p>
 <div id="out"></div>
+<section id="teachers" class="no-print" hidden></section>
 </main>
 <script src="report.js"></script>
 <script src="game/game.js"></script>
 <script src="firebase/config.js"></script>
 <script src="account.js"></script>
+<script src="teachers.js"></script>
 <script src="menu.js"></script>
 <script src="study/data.js"></script>
 <script src="scenarios/visits.js"></script>
@@ -44,7 +47,7 @@ fieldset{border:0;padding:0;margin:0}.visits{display:grid;grid-template-columns:
 // Teacher page. A teacher sees only the classes they made (see firebase/firestore.rules).
 (function(){
 'use strict';
-var $=function(i){return document.getElementById(i)},ROOMS=[],cur=null,run=0,who='-',busy=false,shown={};
+var $=function(i){return document.getElementById(i)},ROOMS=[],cur=null,run=0,ME={},who='-',busy=false,shown={};
 var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return'&#'+c.charCodeAt(0)+';'})};
 var when=function(t){return new Date(t).toLocaleDateString([],{month:'short',day:'numeric'})};
 var ACTS=ASSIGN.activities(),CHAPS=ASSIGN.chapters(),VIS=ASSIGN.visits(),ALPHA='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -59,13 +62,13 @@ function load(){
  if(!ACCT.id()){msg('Teachers: sign in with Google to make a class.');return}
  msg('Loading...');
  ACCT.ready.then(function(){if(my!==run)return;if(!db()){msg('Could not reach the server. Check the internet and reload.');return}if(!ACCT.email())return;
-  return db().collection('teacherEmails').doc(ACCT.email()).get().then(function(d){
-   if(my!==run)return;if(!d.exists){msg('This page is for teachers. '+ACCT.email()+' is not on the teacher list.');return}
-   return db().collection('classrooms').where('teacherUid','==',ACCT.id()).get().then(function(q){
-    if(my!==run)return;ROOMS=docs(q).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
+  return ACCT.role().then(function(who){
+   if(my!==run)return;ME=who;if(!who.teacher){msg('This page is for teachers. '+ACCT.email()+' is not on the teacher list.');return}
+   return TEACH.rooms(ME.admin).then(function(found){
+    if(my!==run)return;ROOMS=docs({docs:found}).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
     if(!ROOMS.length){msg('');draw();return}
     var last=null;try{last=localStorage.getItem('clinicday1_class')}catch(e){}
-    return open(ROOMS.some(function(r){return r.id===last})?last:ROOMS[0].id)})})
+    return open(ROOMS.some(function(r){return r.id===last})?last:(ROOMS.filter(mine)[0]||ROOMS[0]).id)})})
  }).catch(function(e){if(my===run)fail(e)});
 }
 // Reads one class. Only work finished since the oldest assignment is read, to keep database reads low.
@@ -75,7 +78,8 @@ function open(code){
  return Promise.all([ref(code).collection('members').get(),ref(code).collection('assignments').get()]).then(function(d){
   var members=docs(d[0]).sort(function(a,b){return a.name.localeCompare(b.name)}),list=docs(d[1]).sort(function(a,b){return a.due<b.due?-1:a.due>b.due?1:a.at-b.at});
   var since=list.length?Math.min.apply(null,list.map(function(a){return a.at})):0;
-  return Promise.all(members.map(function(m){if(!list.length){m.work=[];return}return db().collection('progress').doc(m.id).collection('work').where('at','>=',since).get().then(function(w){m.work=w.docs.map(function(x){return x.data()})})})).then(function(){
+  var of={};members.forEach(function(m){of[m.id]=code});
+  return TEACH.link(of).then(function(){return Promise.all(members.map(function(m){if(!list.length){m.work=[];return}return db().collection('progress').doc(m.id).collection('work').where('at','>=',since).get().then(function(w){m.work=w.docs.map(function(x){return x.data()})})}))}).then(function(){
    if(my!==run)return;r.members=members;r.list=list;cur=r;msg('');draw()})
  }).catch(function(e){if(my===run)fail(e)});
 }
@@ -83,6 +87,24 @@ function options(){
  var group=function(label,l,k){return'<optgroup label="'+label+'">'+l.map(function(x,i){return'<option value="'+k+i+'">'+esc(x.title)+'</option>'}).join('')+'</optgroup>'};
  return'<option value="">Choose one</option>'+group('Practice activities',ACTS,'a')+group('Book chapters (CMAC study quiz)',CHAPS,'c');
 }
+function mine(r){return r.teacherUid===ACCT.id()}
+// The owner and the admin can delete a class and choose its co-teachers.
+function owns(r){return ME.admin||mine(r)}
+// The class owner names co-teachers by their Google email. A co-teacher gets this class only.
+function coBox(){var l=cur.coTeachers||[];
+ if(!owns(cur))return'<p class="small">You co-teach this class with '+esc(cur.teacherName)+'.</p>';
+ return'<h2 class="no-print">Co-teachers</h2><div class="no-print"><p class="small">A co-teacher can see this class, its students\u2019 progress and give it assignments. Use an adult\u2019s email, never a student\u2019s. Only the class\u2019s teacher and the admin can delete it or change who co-teaches.</p>'+(l.length?'<ul>'+l.map(function(e){return'<li>'+esc(e)+' <button type="button" class="quiet" data-uncot="'+esc(e)+'">Remove<span class="vh"> '+esc(e)+'</span></button></li>'}).join('')+'</ul>':'')+
+  '<form id="newco" class="tools"><label>Their Google email<input type="email" id="coemail" autocomplete="off" required></label><button>Add co-teacher</button></form><p id="cosay" class="bad" role="alert"></p></div>'}
+// teacherEmail is the owner's, which co-teacher access depends on. The admin keeps the one already there.
+function setCo(list){var by=mine(cur)?ACCT.email():cur.teacherEmail||ACCT.email();return ref(cur.id).update({coTeachers:list,teacherEmail:by}).then(function(){cur.coTeachers=list;cur.teacherEmail=by})}
+function addCo(e){var say=function(t){return Promise.reject({say:t})},l=cur.coTeachers||[];
+ change(function(){
+  if(!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]+$/.test(e))return say('Type a full email address.');
+  if(e===ACCT.email())return say('That is you. You already teach this class.');
+  if(l.indexOf(e)>=0)return say(e+' already co-teaches this class.');
+  if(l.length>=10)return say('A class can have up to 10 co-teachers.');
+  if(cur.members.some(function(m){return m.email===e}))return say(e+' is a student in this class.');
+  return setCo(l.concat([e]))},function(){draw()},'cosay')}
 function visitList(){return VIS.length?'<details id="vis"><summary><b>Patient visit scenarios</b>: pick one or more <span id="nvis" class="small"></span></summary><fieldset class="visits" aria-label="Patient visit scenarios">'+VIS.map(function(x,i){return'<label><input type="checkbox" name="visit" value="'+i+'"><b>'+esc(x.name)+'<span>'+esc(x.about)+'</span></b></label>'}).join('')+'</fieldset></details>':''}
 function cell(a,m){
  var r=ASSIGN.result(a,m.work);
@@ -96,18 +118,18 @@ function assignment(a){
   '<div class="tools no-print"><button type="button" class="quiet" data-drop="'+esc(a.id)+'">Remove this assignment</button></div></details>';
 }
 function draw(){
- var make='<form id="newc" class="tools no-print"><label>New class name<input id="cname" maxlength="60" placeholder="Period 2" required></label><button>Make class</button></form>';
+ var make=ME.listed?'<form id="newc" class="tools no-print"><label>New class name<input id="cname" maxlength="60" placeholder="Period 2" required></label><button>Make class</button></form>':'';
  if(!cur){$('out').innerHTML='<p>Make a class, then give students its code. Only students who join with your code get your assignments.</p>'+make;return}
- var h='<div class="tools no-print">'+(ROOMS.length>1?'<label>Class<select id="pick">'+ROOMS.map(function(r){return'<option value="'+r.id+'">'+esc(r.name)+'</option>'}).join('')+'</select></label>':'')+'<button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>'+
-  '<h2>'+esc(cur.name)+'</h2><p>Class code: <span class="code">'+esc(cur.id)+'</span></p><p class="small">Students sign in on the Main Menu and type it under "Which class are you in?"'+(cur.open?'':' <b>New students cannot join right now.</b>')+'</p>'+
+ var h='<div class="tools no-print">'+(ROOMS.length>1?'<label>Class<select id="pick">'+ROOMS.map(function(r){return'<option value="'+r.id+'">'+esc(r.name)+(mine(r)?'':ME.admin?' ('+esc(r.teacherName)+')':' (co-teacher)')+'</option>'}).join('')+'</select></label>':'')+'<button type="button" class="quiet" id="re">Refresh</button><button type="button" class="quiet" id="pr">Print</button></div>'+
+  '<h2>'+esc(cur.name)+'</h2>'+(mine(cur)?'':'<p class="small">'+esc(cur.teacherName)+'\u2019s class</p>')+'<p>Class code: <span class="code">'+esc(cur.id)+'</span></p><p class="small">Students sign in on the Main Menu and type it under "Which class are you in?"'+(cur.open?'':' <b>New students cannot join right now.</b>')+'</p>'+
   '<h2 class="no-print">Assign something</h2><form id="newa" class="no-print"><div class="tools"><label>What<select id="what">'+options()+'</select></label></div>'+visitList()+'<div class="tools"><label>Due date<input type="date" id="due" required></label><button>Assign</button></div><p id="need" class="bad" role="alert"></p></form><p class="small no-print">A student has finished it when they complete it after you assign it. For a practice lab, one finished game counts. A patient visit counts when they reach the score at the end.</p>'+
   '<h2>Assignments</h2>'+(cur.list.length?cur.list.map(assignment).join(''):'<p>Nothing assigned yet.</p>')+
-  '<h2>Students ('+cur.members.length+')</h2>'+(cur.members.length?'<div class="scroll"><table><tbody>'+cur.members.map(function(m){return'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.email)+'</td><td class="no-print"><button type="button" class="quiet" data-kick="'+esc(m.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table></div>':'<p>Nobody yet.</p>')+
-  '<div class="tools no-print"><button type="button" class="quiet" id="lock">'+(cur.open?'Stop new students joining':'Let students join again')+'</button><button type="button" class="quiet" id="delc">Delete this class</button></div><h2 class="no-print">Another class</h2>'+make;
+  coBox()+'<h2>Students ('+cur.members.length+')</h2>'+(cur.members.length?'<div class="scroll"><table><tbody>'+cur.members.map(function(m){return'<tr><td>'+esc(m.name)+'</td><td>'+esc(m.email)+'</td><td class="no-print"><button type="button" class="quiet" data-kick="'+esc(m.id)+'">Remove</button></td></tr>'}).join('')+'</tbody></table></div>':'<p>Nobody yet.</p>')+
+  '<div class="tools no-print"><button type="button" class="quiet" id="lock">'+(cur.open?'Stop new students joining':'Let students join again')+'</button>'+(owns(cur)?'<button type="button" class="quiet" id="delc">Delete this class</button>':'')+'</div>'+(make?'<h2 class="no-print">Another class</h2>'+make:'');
  $('out').innerHTML=h;if($('pick'))$('pick').value=cur.id;
 }
 // Runs one change at a time, then reads the class again.
-function change(job,after){if(busy)return;busy=true;job().then(function(){busy=false;return after()},function(e){busy=false;msg(e&&e.say||'That did not save. '+(e&&e.code==='permission-denied'?'The database refused it.':'Check the internet and try again.'))})}
+function change(job,after,at){if(busy)return;busy=true;job().then(function(){busy=false;return after()},function(e){busy=false;if(at&&e&&e.say){$(at).textContent=e.say;return}msg(e&&e.say||'That did not save. '+(e&&e.code==='permission-denied'?'The database refused it.':'Check the internet and try again.'))})}
 function newCode(tries){var a=new Uint32Array(6),c='';crypto.getRandomValues(a);for(var i=0;i<6;i++)c+=ALPHA[a[i]%ALPHA.length];return ref(c).get().then(function(d){if(!d.exists)return c;if(tries>4)throw new Error('no code');return newCode(tries+1)})}
 function makeClass(name){var code;change(function(){return newCode(0).then(function(c){code=c;return ref(c).set({teacherUid:ACCT.id(),teacherName:ACCT.name(),name:name,open:true,at:Date.now()})}).then(function(){ROOMS.push({id:code,name:name,open:true,teacherUid:ACCT.id()})})},function(){return open(code)})}
 // Several can be given at once, all with the same due date. They are saved together, so none is left out.
@@ -122,16 +144,18 @@ $('out').addEventListener('click',function(e){var b=e.target.closest('button');i
  else if(b.id==='lock')change(function(){return ref(cur.id).update({open:!cur.open}).then(function(){cur.open=!cur.open})},function(){draw()});
  else if(b.id==='delc'){if(sure(b))deleteClass()}
  else if(b.dataset.drop){if(sure(b))change(function(){return ref(cur.id).collection('assignments').doc(b.dataset.drop).delete()},function(){return open(cur.id)})}
+ else if(b.dataset.uncot){if(sure(b))change(function(){return setCo((cur.coTeachers||[]).filter(function(x){return x!==b.dataset.uncot}))},function(){draw()})}
  else if(b.dataset.kick){if(sure(b))change(function(){return ref(cur.id).collection('members').doc(b.dataset.kick).delete()},function(){return open(cur.id)})}
 });
 $('out').addEventListener('submit',function(e){e.preventDefault();
  if(e.target.id==='newc'){var n=$('cname').value.trim().slice(0,60);if(n)makeClass(n);return}
+ if(e.target.id==='newco'){addCo($('coemail').value.trim().toLowerCase());return}
  var v=$('what').value,picks=(v?[(v[0]==='a'?ACTS:CHAPS)[+v.slice(1)]]:[]).concat(checked());
  $('need').textContent=picks.length?'':'Choose something under What, or tick a patient visit.';
  if(picks.length&&$('due').value)assign(picks,$('due').value)});
 $('out').addEventListener('change',function(e){if(e.target.id==='pick')open(e.target.value);else if(e.target.name==='visit'){var n=checked().length;$('nvis').textContent=n?'('+n+' picked)':'';$('need').textContent=''}});
 $('out').addEventListener('toggle',function(e){if(e.target.dataset.a)shown[e.target.dataset.a]=e.target.open},true);
-function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}}ACCT.onChange(check);check();
+function check(){var k=ACCT.id()+ACCT.email();if(k!==who){who=k;load()}TEACH.panel($('teachers'))}ACCT.onChange(check);check();
 })();
 </script>
 </body>

@@ -5,10 +5,11 @@
 // Put <div data-acct></div> where the sign-in box should show.
 (function () {
 'use strict';
+var ADMIN = 'afffde5acb98dd589090e82a800226693b51e19c0d03565e315b5d9abb776bc6';
 var HOME = new URL('.', document.currentScript.src).href, USER = 'clinicday1_user', OUT = 'clinicday1_out', SEEN = 'clinicday1_seen', SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 // Emulator and test sign-in work on a developer's own computer only.
 var Q = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? new URLSearchParams(location.search) : new URLSearchParams();
-var auth = null, db = null, user = null, teacher = false, pulled = false, pulling = false, cbs = [], note = '', timer = null;
+var auth = null, db = null, user = null, teacher = false, admin = false, pulled = false, pulling = false, cbs = [], note = '', timer = null;
 
 function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
 function write(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
@@ -39,12 +40,33 @@ function onUser(u) {
   write(USER, user && { uid: user.uid, name: user.name });
   if (was !== id()) pulled = false;
   if ((read(SEEN) || {}).who !== id()) write(SEEN, null);
-  teacher = false; note = ''; changed(); sync(); checkTeacher();
+  teacher = false; admin = false; note = ''; changed(); sync(); checkTeacher();
 }
-// Approved teachers get a button to the Student progress page (tracker.js). The database rules protect the page itself.
+// Is the signed-in person a teacher, and the admin? The admin is matched by the SHA-256 of the email, the same
+// way firebase/firestore.rules does it. Only the database rules protect anything: this decides what to show.
+function isAdmin(email) {
+  if (!window.crypto || !crypto.subtle) return Promise.resolve(false);
+  return crypto.subtle.digest('SHA-256', new TextEncoder().encode(email)).then(function (b) { return [].map.call(new Uint8Array(b), function (x) { return (x < 16 ? '0' : '') + x.toString(16); }).join('') === ADMIN; });
+}
+// listed: on the teacher list, so can make classes. teacher: listed, or a co-teacher of some class.
+// The admin is put on the teacher list the first time they sign in, so the database treats them as a teacher.
+function role() {
+  if (!user || !db) return Promise.resolve({ teacher: false, listed: false, admin: false });
+  var email = user.email, at = db.collection('teacherEmails').doc(email);
+  return isAdmin(email).then(function (boss) {
+    return at.get().then(function (d) {
+      var yes = { teacher: true, listed: true, admin: boss };
+      if (d.exists) return yes;
+      if (boss) return at.set({ addedBy: email, at: Date.now() }).then(function () { return yes; }, function () { return yes; });
+      return db.collection('classrooms').where('coTeachers', 'array-contains', email).limit(1).get().then(function (q) { return !q.empty; }, function () { return false; })
+        .then(function (co) { return { teacher: co, listed: false, admin: false }; });
+    });
+  });
+}
+// Approved teachers get buttons to the teacher pages (tracker.js). The database rules protect the pages themselves.
 function checkTeacher() {
   if (!user) return; var me = user.uid;
-  db.collection('teacherEmails').doc(user.email).get().then(function (d) { if (id() === me && d.exists) { teacher = true; changed(); } }, function () {});
+  role().then(function (r) { if (id() === me && r.teacher) { teacher = true; admin = r.admin; changed(); } }, function () {});
 }
 var ready = connect().catch(function () { say('Could not reach Google. Check the internet, then reload the page.'); return false; });
 
@@ -188,6 +210,6 @@ function recent() {
   return s && s.v === 2 && s.who === id() && Date.now() - s.at < HOLD ? Promise.resolve(list(s.m)) : work();
 }
 
-window.ACCT = { teacher: function () { return teacher; }, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
+window.ACCT = { teacher: function () { return teacher; }, admin: function () { return admin; }, role: role, work: work, recent: recent, byCat: byCat, id: id, name: function () { return user ? user.name : ''; }, email: function () { return (user && user.email) || ''; }, ready: ready, db: function () { return db; }, onChange: function (f) { cbs.push(f); }, changed: soon, record: record, round: round, problem: function () { return note; }, paint: paint, sync: sync };
 paint();
 })();

@@ -10,8 +10,10 @@ Anyone with a Google account can sign in on the start page. Live clinics also ne
 - `progress/{uid}/work/{id}`: one shift or module round: what it was, date, time worked, times they left the page, score by topic, and the steps they missed. No chart notes or typed answers.
 
 ### Who can see it
-- A student reads and writes only their own record. Any Google account with a verified email can save. `board.html` shows accounts from a `schoolDomains` domain first and keeps all others in a separate group.
-- Every account listed in `teacherEmails` can read all students' progress on `board.html`, and can delete a student's record there. After signing in, these accounts also see a "Student progress (teachers)" button in the side bar of the start page.
+- A student reads and writes only their own record. Any Google account with a verified email can save. `board.html` groups students by class.
+- An account listed in `teacherEmails` can read and delete the progress of students who joined one of that teacher's own classes, and nobody else's. `teacherStudents/{teacher}/students/{student}` (written by `teachers.js`) names the class that links the two, and the rules check the student is still in it.
+- Only the admin adds and removes teachers, in the "Teachers" box on `board.html` or `assignments.html`. The admin is one Google account, named by the SHA-256 of its email in `firestore.rules` and `account.js` (`printf %s name@example.org | sha256sum` to change it). There are three levels: the admin manages everything (every class, every student's progress, every clinic, and the teacher list); a teacher makes classes and reaches only the students in them; a co-teacher reaches one class.
+- A class's owner can name any Google account as a co-teacher of that class (`coTeachers` on the class). A co-teacher sees that class, its students' progress and its assignments, but cannot make classes, delete the class, change co-teachers or delete a student's record. The access ends if the owner is removed as a teacher. After signing in, these accounts also see a "Student progress (teachers)" button in the side bar of the start page.
 - XP and scores are worked out in the student's browser, so a determined student could fake them. Treat them as practice records, not test grades.
 
 ### Strengths by AMCA category (progress.js, my.html, board.html)
@@ -36,7 +38,7 @@ A teacher makes a class on `assignments.html` (linked from the start page and th
 
 To make a new module assignable, add `did` to its line in `menu.js`: the start of the name it passes to `ACCT.round`. The first four modules are listed in `assign.js`.
 
-These need the newest `firebase/firestore.rules`. Until they are published, students see no assignment box and everything else works as before. `firebase/tests/assign-flow.js` tests the whole flow against the emulators (run it like `progress-flow.js`).
+These need the newest `firebase/firestore.rules`. Until they are published, students see no assignment box and everything else works as before. `firebase/tests/assign-flow.js` tests the whole flow against the emulators (run it like `progress-flow.js`). It uses a made-up admin, `boss@school.org`, so run the emulator from a copy of the rules with the admin hash replaced by that address's SHA-256.
 
 ## Live clinic (live/)
 The live clinic lets the whole class run one clinic together. The teacher opens it and gets a 6-character code, students sign in with Google and type the code to join, and each patient chart moves front desk > rooming > Dr. Patel (teacher only) > in-office orders > checkout, live on every device.
@@ -46,7 +48,7 @@ The live clinic lets the whole class run one clinic together. The teacher opens 
 2. Authentication > Settings > Authorized domains: add `btecmistere.github.io`.
 3. Firestore Database > Rules: paste all of `firebase/firestore.rules` and press **Publish**.
 4. Set the school email domain: Firestore Database > Data > Start collection `schoolDomains`, document ID = the domain (for Bristol Tech: `cttech.org`), one field `at` (number) = 1. Add another document for each extra domain. The Student progress page uses this list to tell school accounts from everyone else. It does not limit who can sign in.
-5. Add yourself as a teacher: Firestore Database > Data > Start collection `teacherEmails`, document ID = your Google email in lower case, one field `at` (number) = 1. After that, any teacher can add other teachers from the live clinic start page (Add another teacher).
+5. Add yourself as a teacher: Firestore Database > Data > Start collection `teacherEmails`, document ID = your Google email in lower case, one field `at` (number) = 1. After that, only the admin adds teachers, from the app.
 6. Optional cleanup: Firestore > TTL policies: add `expiresAt` for collection group `clinics` and for collection group `visits`. Clinics then delete themselves about 7 days after they start. Skip this if teachers want to come back to old clinics.
 7. On a school Chromebook, open `firebase/test.html` on the live site. It should say Connected.
 
@@ -55,7 +57,7 @@ The live clinic lets the whole class run one clinic together. The teacher opens 
 - `clinics/{code}/members/{uid}`: the student's name and email from Google, and current job.
 - `joined/{uid}/clinics/{code}`: the clinics a person has joined, so they can rejoin from any computer without the code. The page hides deleted clinics and ones more than 7 days old.
 - `clinics/{code}/visits/{id}`: one fictional patient visit with a section per stage, and each student's score for their stage.
-- `teacherEmails/{email}`: the Google accounts that can act as teachers, and who added them. A signed-in teacher sees their own clinics listed and can reopen any of them.
+- `teacherEmails/{email}`: the Google accounts that can act as teachers, and who added them. Only the admin changes this. A signed-in teacher sees their own clinics listed and can reopen any of them.
 
 ### Rules in short
 - Only members of a clinic (and its teacher) can read it. Nobody can list clinics except a teacher listing their own.
