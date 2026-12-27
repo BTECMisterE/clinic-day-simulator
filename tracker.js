@@ -21,7 +21,7 @@ function draw(work) {
 function paint(hide) {
   var my = ++run, box = el();
   if (hide || !ACCT.id()) { box.hidden = true; if (!ACCT.id()) box.innerHTML = ''; return; }
-  if (!box.querySelector('.tkbody')) box.innerHTML = '<a class="tkmine" href="my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a><a class="tkteach" href="board.html" hidden>Student progress (teachers)</a><a class="tkteach" href="board.html#missed" hidden>Most missed questions (teachers)</a><a class="tkteach tkadmin" href="assignments.html#addteacher" hidden>Manage teachers</a><div class="tkbody"></div>';
+  if (!box.querySelector('.tkbody')) box.innerHTML = '<a class="tkmine" href="my.html"><b>My strengths and progress</b><span>See what you do well and what to study next</span></a><a class="tkteach" href="board.html" hidden>Student progress (teachers)</a><a class="tkteach" href="board.html#missed" hidden>Most missed questions (teachers)</a><a class="tkteach tkadmin" href="assignments.html#addteacher" hidden>Manage teachers</a><a class="tkteach" href="teachers.html" hidden>Teacher tutorial</a><div class="tkbody"></div>';
   [].forEach.call(box.querySelectorAll('.tkteach'), function (a) { a.hidden = !(a.classList.contains('tkadmin') ? ACCT.admin() : ACCT.teacher()); }); box.hidden = false;
   ACCT.ready.then(function () { return my === run && ACCT.email() ? ACCT.recent() : null; }).then(function (w) { if (w && my === run) draw(w); }, function () { if (my === run) box.querySelector('.tkbody').innerHTML = ''; });
 }

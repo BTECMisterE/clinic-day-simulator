@@ -81,7 +81,7 @@
       '<label for="jc">Clinic code from your teacher</label><input id="jc" class="jcode" maxlength="9" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
       '<label for="jr">Your job right now</label><select id="jr">' + ROLES.map(function (r) { return '<option value="' + r[0] + '"' + (saved.role === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select>' +
       '<button type="submit">Join the clinic</button><p class="small">Never type a real patient\'s name or information.</p></form></div>' +
-      '<div class="card" id="teachF" hidden><h2>Teacher</h2><p class="small">You play Dr. Patel. See also: <a href="../board.html">student progress</a>.</p><div id="tArea"></div></div></div>') +
+      '<div class="card" id="teachF" hidden><h2>Teacher</h2><p class="small">You play Dr. Patel. See also: <a href="../board.html">student progress</a> and the <a href="../teachers.html">teacher tutorial</a>.</p><div id="tArea"></div></div></div>') +
       '<p class="small"><a href="../">Back to the Clinic Day Simulator</a> · <a href="tutorial.html">How the live clinic works</a> · <a href="paperwork.html">Patient paperwork to print</a> · <a href="../firebase/test.html">Test the connection</a></p>';
     if ($('gIn')) $('gIn').addEventListener('click', googleIn);
     if ($('gOut')) $('gOut').addEventListener('click', function () {

@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>
+// Always use the newest version: if this page or its scripts changed on the server, refresh the cached copies and reload once.
+(function(){if(!window.fetch||!window.Promise)return;var K='freshAt',now=Date.now();try{if(now-(+sessionStorage.getItem(K)||0)<60000)return}catch(e){}
+function urls(){var u=[location.href.split('#')[0]];[].forEach.call(document.querySelectorAll('script[src]'),function(s){if(s.src.indexOf(location.origin)===0)u.push(s.src)});return u}
+function txt(u,m){return fetch(u,{cache:m}).then(function(r){return r.ok?r.text():null})}
+addEventListener('load',function(){var u=urls();Promise.all(u.map(function(x){return Promise.all([txt(x,'force-cache'),txt(x,'no-store')])})).then(function(p){
+if(!p.some(function(a){return a[0]!==null&&a[1]!==null&&a[0]!==a[1]}))return;try{sessionStorage.setItem(K,String(now))}catch(e){}
+return Promise.all(u.map(function(x){return fetch(x,{cache:'reload'})})).then(function(){location.reload()})}).catch(function(){})})})();
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Teacher tutorial · Clinic Day Simulator</title>
+<style>
+:root{--bg:#fff;--ink:#17171a;--soft:#ececee;--line:#b9b9be;--red:#a3161d}
+@media (prefers-color-scheme:dark){:root{--bg:#161618;--ink:#f1f0ee;--soft:#26262a;--line:#55555c}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,Arial,sans-serif}
+main{max-width:860px;margin:auto;padding:20px 16px 60px}a{color:inherit}
+h1{font-size:clamp(26px,4vw,38px);margin:4px 0 8px}h2{font-size:22px;border-top:3px solid var(--red);padding-top:14px;margin:30px 0 6px}h3{font-size:16px;margin:14px 0 4px}
+.lead{margin:0 0 10px}.small{font-size:14px}li{margin:3px 0}
+.jump{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 16px}.jump a{border:2px solid var(--line);border-radius:999px;padding:4px 12px;text-decoration:none;font-weight:600;font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:6px;list-style:none;padding:0;counter-reset:s}.flow li{flex:1 1 140px;background:var(--soft);border-radius:8px;padding:8px 10px;font-weight:700;counter-increment:s}
+.flow li::before{content:counter(s) ". ";color:var(--red)}.flow span{display:block;font-weight:400;font-size:13px}
+.tip{background:var(--soft);border-left:4px solid var(--red);padding:8px 12px;border-radius:4px}
+@media print{.jump{display:none}h2{break-after:avoid}section{break-inside:avoid}}
+</style>
+</head>
+<body>
+<main>
+<p class="small"><a href="./">Back to the Main Menu</a></p>
+<h1>Teacher tutorial</h1>
+<p class="lead">How to set up your classes, give work and see how students are doing. Start with the four steps, then jump to what you need.</p>
+<nav class="jump"><a href="#access">Who can do what</a><a href="#start">Sign in</a><a href="#classes">Classes</a><a href="#assign">Assignments</a><a href="#coteach">Co-teachers</a><a href="#progress">Progress</a><a href="#missed">Most missed</a><a href="#live">Live clinic</a><a href="#admin">Admin</a><a href="#help">Problems</a></nav>
+
+<ol class="flow"><li>Sign in<span>with your teacher account</span></li><li>Make a class<span>and share its code</span></li><li>Assign work<span>with a due date</span></li><li>Check progress<span>and reteach what is missed</span></li></ol>
+
+<section id="access"><h2>Who can do what</h2>
+<ul><li><b>Teacher:</b> makes classes, sees only the students in them, gives assignments, adds co-teachers and runs live clinics.</li>
+<li><b>Co-teacher:</b> manages only the class they were added to. They see its students and progress, give assignments, remove students from the class and open or close joining. They cannot make or delete classes, add co-teachers or run a live clinic.</li>
+<li><b>Admin:</b> everything a teacher can do, for every class and every student, and adds and removes teachers.</li></ul>
+</section>
+
+<section id="start"><h2>Sign in</h2>
+<ol><li>On the <a href="./">Main Menu</a>, click <b>Sign in with Google</b>. Use the account the admin added.</li>
+<li>Teacher buttons appear on the right of the Main Menu (at the top on a phone).</li>
+<li>No teacher buttons? Check which account you are signed in with, then ask the admin to add that email. A co-teacher asks the class teacher instead.</li></ol>
+</section>
+
+<section id="classes"><h2>Classes</h2>
+<h3>Make a class</h3>
+<ol><li>Open <a href="assignments.html">Class assignments</a>.</li>
+<li>Type a name, such as Period 2, and click <b>Make class</b>.</li>
+<li>Put the 6-character class code on the board.</li></ol>
+<h3>Students join</h3>
+<ol><li>They sign in with Google on the Main Menu.</li>
+<li>Under <b>Which class are you in?</b> they type your code. They only do this once.</li></ol>
+<p class="tip">You cannot see a student until they join your class. If someone is missing, have them check the class code and the account they used.</p>
+<h3>Manage the class</h3>
+<ul><li>With more than one class, pick one from the <b>Class</b> list at the top.</li>
+<li><b>Stop new students joining</b> turns the code off once everyone is in.</li>
+<li><b>Remove</b>, next to a name, takes a student out of the class.</li>
+<li><b>Delete this class</b> removes the class and its assignments. It does not erase students' saved work. This cannot be undone.</li></ul>
+</section>
+
+<section id="assign"><h2>Assignments</h2>
+<ol><li>On <a href="assignments.html">Class assignments</a>, pick the class.</li>
+<li>Under <b>What</b>, choose a practice activity or a book chapter quiz. You can also open <b>Patient visit scenarios</b> and tick one or more visits.</li>
+<li>Set the <b>Due date</b> and click <b>Assign</b>.</li></ol>
+<p>Students see it on their Main Menu with a <b>Start</b> link. Click an assignment to see who finished and their best score.</p>
+<ul><li>Only work done after you assign it counts.</li>
+<li>For a practice lab, one finished game counts. A patient visit counts when the student reaches the score at the end.</li>
+<li>Late work is marked late. Unfinished work past the due date reads <b>Missing</b>.</li>
+<li><b>Refresh</b> loads the newest results. <b>Print</b> prints the class list and results.</li></ul>
+</section>
+
+<section id="coteach"><h2>Co-teachers</h2>
+<ol><li>On <a href="assignments.html">Class assignments</a>, pick the class and go to <b>Co-teachers</b>.</li>
+<li>Type their Google email and click <b>Add co-teacher</b>.</li>
+<li>They sign in with that account and the class appears for them.</li></ol>
+<p class="tip">Use an adult's email, never a student's. A co-teacher can see the whole class's work. Click <b>Remove</b> to end their access.</p>
+</section>
+
+<section id="progress"><h2>Student progress</h2>
+<p>Open <a href="board.html">Student progress</a>. Use <b>Show</b> to pick one class or all of them.</p>
+<ul><li><b>Students:</b> rank, XP, strongest area, what to work on first and when they were last active. Click a name to see all of that student's work.</li>
+<li><b>AMCA categories:</b> how the class is doing in each exam category, weakest first.</li>
+<li><b>Topics:</b> who is ready and who needs review on each topic.</li>
+<li><b>Leaderboard:</b> students ordered by XP.</li>
+<li><b>Download spreadsheet</b> saves a copy for your records, and <b>Print</b> prints the page.</li></ul>
+<p class="tip">On one student's page, <b>Delete this student</b> erases all of their saved work, for every class. It cannot be undone. To only take them out of your class, use <b>Remove</b> on Class assignments.</p>
+</section>
+
+<section id="missed"><h2>Most missed</h2>
+<ol><li>On Student progress, click <b>Most missed</b>.</li>
+<li><b>CMAC study questions</b> lists questions students still get wrong. Open <b>Answer</b> to go over it in class, or narrow the list to one chapter or AMCA category.</li>
+<li><b>Skills, labs and shifts</b> lists missed steps. You can limit it to the last 7 or 30 days.</li>
+<li>Click the count, such as <b>3 of 12</b>, to see which students missed it.</li></ol>
+</section>
+
+<section id="live"><h2>Live clinic</h2>
+<p>The whole class runs one clinic together, and you play Dr. Patel. A live clinic has its own code, separate from your class code.</p>
+<ol><li>Open the <a href="live/">Live clinic</a> and click <b>Start a new clinic</b>.</li>
+<li>Students type the clinic code and pick a job.</li>
+<li>Click <b>Send next patient</b> to start.</li></ol>
+<p>The <a href="live/tutorial.html">live clinic tutorial</a> explains every station and the patient actors.</p>
+</section>
+
+<section id="admin"><h2>Admin only</h2>
+<ol><li>On the Main Menu, click <b>Manage teachers</b>.</li>
+<li>Type the teacher's Google email and click <b>Add teacher</b>.</li>
+<li>To remove one, click <b>Remove</b> next to their email, then tap again to confirm. Their classes are kept and you can still manage them. Their co-teachers lose access.</li></ol>
+</section>
+
+<section id="help"><h2>Problems</h2>
+<ul><li><b>"This page is for teachers":</b> you are signed in with an account that is not on the teacher list.</li>
+<li><b>"The database refused":</b> the newest database rules have not been published. Tell the admin.</li>
+<li><b>A student sees no assignments:</b> they need to join your class, on the same Google account they practice with.</li>
+<li><b>Finished work does not show:</b> click <b>Refresh</b>. Check that the student was signed in and finished after you assigned it.</li>
+<li><b>Anything else:</b> use <b>Report a problem</b> at the bottom of the page.</li></ul>
+</section>
+</main>
+<script src="report.js"></script>
+</body>
+</html>
