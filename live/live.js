@@ -431,7 +431,12 @@
         ['card', 'Ask for photo ID and insurance card', 'The patient hands you a photo ID.<br>' + card]];
     },
     arrived: function (c) {
-      var v = c.vit;
+      var v = c.vit, m = c.more || {}, extra = [];
+      if (m.worse) extra.push(['ows', 'Ask what makes it better or worse', '“' + esc(m.worse) + '”']);
+      if (m.feels) extra.push(['oql', 'Ask what it feels like', '“' + esc(m.feels) + '”']);
+      if (m.where) extra.push(['org', 'Ask where it is and if it spreads', '“' + esc(m.where) + '”']);
+      if (m.when) extra.push(['otm', 'Ask when it happens', '“' + esc(m.when) + '”']);
+      if (m.pmh) extra.push(['hx', 'Ask about health history', 'Past problems: ' + esc(m.pmh) + '. Surgeries: ' + esc(m.psh || 'None') + '. Family: ' + esc(m.fam || 'None') + '.']);
       return [['id', 'Confirm name and date of birth', esc(c.chart.first + ' ' + c.chart.last) + ', born ' + esc(c.chart.dob) + '.'],
         ['cc', 'Ask why they came in today', '“' + esc(c.cc) + ' ' + esc(c.hpi) + '”'],
         ['al', 'Ask about allergies', '“' + esc(c.allergy) + '”'],
@@ -441,7 +446,7 @@
         ['p', 'Count the pulse and breaths', 'Pulse <b>' + v.pulse + '</b> per minute, respirations <b>' + v.resp + '</b> per minute.'],
         ['bp', 'Take the blood pressure', 'You hear the first sound at <b>' + v.sys + '</b> and the last at <b>' + v.dia + '</b>.'],
         ['o2', 'Put on the pulse oximeter', 'SpO2 reads <b>' + v.spo2 + '%</b>.'],
-        ['hw', 'Measure height and weight', 'Height <b>' + v.ht + '</b>, weight <b>' + v.wt + ' lb</b>.']];
+        ['hw', 'Measure height and weight', 'Height <b>' + v.ht + '</b>, weight <b>' + v.wt + ' lb</b>.']].reduce(function (out, l) { out.push(l); if (l[0] === 'cc') out.push.apply(out, extra); return out; }, []);
     },
     orders: function (c, v) {
       return ((v.provider || {}).orders || []).map(function (k) { var o = L.ORDERS[k]; return ['run_' + k, 'Run the ' + o.name.toLowerCase(), 'Result: <b>' + esc((c.results || {})[k] || (o.options ? o.options[o.options.length - 1] : 'normal')) + '</b>' + (o.unit ? ' (' + esc(o.unit) + ')' : '')]; });
@@ -914,7 +919,8 @@
     c.results = c.results || {}; c.plan = c.plan || { orders: [] }; c.plan.orders = c.plan.orders || [];
     return c;
   }
-  function fromCase(cs) { return { chart: cs.chart, now: { addr: cs.now.addr, phone: cs.now.phone, plan: cs.now.plan, member: cs.now.member, changeSay: cs.now.changeSay }, isNew: cs.isNew, cc: cs.cc, hpi: cs.hpi, meds: cs.meds, allergy: cs.allergy, vit: cs.vit, plan: cs.plan, results: cs.results }; }
+  function fromCase(cs) { return { chart: cs.chart, now: { addr: cs.now.addr, phone: cs.now.phone, plan: cs.now.plan, member: cs.now.member, changeSay: cs.now.changeSay }, isNew: cs.isNew, cc: cs.cc, hpi: cs.hpi, meds: cs.meds, allergy: cs.allergy, vit: cs.vit, plan: cs.plan, results: cs.results, more: cs.more || null }; }
+  function allCases() { return L.CASES.concat(L.MORE || []); }
   function personaName(p) { return p && p.persona && p.persona.chart ? (p.persona.chart.first + ' ' + p.persona.chart.last) : 'Patient'; }
   function readyPersonas() { return Object.values(st.personas || {}).filter(function (p) { return p.ready && !p.sent && p.claimedBy; }).sort(function (a, b) { return (a.readyAt || 0) - (b.readyAt || 0); }); }
   function sendActor(p) {
@@ -952,17 +958,35 @@
     if (st.msg) setMsg(st.msg.text, st.msg.bad);
     renderActor();
   }
-  function characterCard(c) {
-    var v = c.vit, n = c.now;
-    return '<div class="card"><h2>Your character: ' + esc(c.chart.first + ' ' + c.chart.last) + '</h2><dl class="sum">' +
-      '<dt>Date of birth</dt><dd>' + esc(c.chart.dob) + '</dd>' +
-      '<dt>Phone and address today</dt><dd>' + esc(n.phone) + ' · ' + esc(n.addr) + '</dd>' +
-      '<dt>Insurance card</dt><dd>' + esc(n.plan) + (n.member ? ' · Member ID ' + esc(n.member) : '') + ' · copay $' + ((L.PLANS[n.plan] || {}).copay || 0) + '</dd>' +
-      '<dt>If asked whether anything changed</dt><dd>“' + esc(n.changeSay) + '”</dd>' +
-      '<dt>Why you came in</dt><dd>“' + esc(c.cc) + '” ' + esc(c.hpi || '') + '</dd>' +
-      '<dt>Allergies</dt><dd>“' + esc(c.allergy) + '”</dd><dt>Medicines</dt><dd>“' + esc(c.meds) + '”</dd>' +
-      '<dt>Pain, 0 to 10</dt><dd>' + esc(v.pain) + '</dd>' +
-      '<dt>How to act</dt><dd>Stay in character. Only answer what you are asked. If a student forgets to ask something, do not tell them.</dd></dl></div>';
+  // The actor's digital photo ID and insurance card, to show the front desk on this screen. Fictional and marked as training.
+  var PCOL = { 'Harbor Health PPO': '#1f5f8b', 'Evergreen HMO': '#2e7d4f', 'Sunrise Medicare Advantage': '#b3541e', 'Connecticut Medicaid': '#5b3f8c' },
+    PPHONE = { 'Harbor Health PPO': '800-555-0110', 'Evergreen HMO': '800-555-0120', 'Sunrise Medicare Advantage': '800-555-0130', 'Connecticut Medicaid': '800-555-0140' };
+  function idNo(c) { var h = 0, s = c.chart.first + c.chart.last + c.chart.dob; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 900000; return 'TR-' + (100000 + h); }
+  function cardsHtml(c) {
+    var n = c.now, ch = c.chart, col = PCOL[n.plan] || '#444';
+    var id = '<div class="idcard"><div class="bar">BRISTOL TECH TRAINING ID<span>Not a government ID</span></div><div class="in"><div class="ph" aria-hidden="true">&#128100;</div><div>' +
+      '<small>Name</small><b>' + esc(String(ch.last).toUpperCase() + ', ' + ch.first) + '</b><small>Date of birth</small><b>' + esc(ch.dob) + '</b><small>Address</small><b>' + esc(n.addr) + '</b><small>ID no.</small><b>' + idNo(c) + '</b></div></div><div class="tr">TRAINING ONLY</div></div>';
+    var ins = n.plan === 'Self-pay' ? '<div class="idcard"><div class="bar" style="background:#666">No insurance card</div><div class="in"><div>You have no insurance. Say you will pay today. The office visit is <b>$' + ((L.PLANS[n.plan] || {}).copay || 0) + '</b>.</div></div></div>' :
+      '<div class="idcard ins"><div class="bar" style="background:' + col + '">' + esc(n.plan) + '</div><div class="in"><div><small>Member name</small><b>' + esc(ch.first + ' ' + ch.last) + '</b><small>Member ID</small><b>' + esc(n.member) + '</b><small>Date of birth</small><b>' + esc(ch.dob) + '</b>' +
+      '<small>Office visit copay</small><b>$' + ((L.PLANS[n.plan] || {}).copay || 0) + '</b><small>Member services</small><b>' + (PPHONE[n.plan] || '800-555-0100') + '</b></div></div><div class="tr">TRAINING CARD. NOT VALID FOR CARE.</div></div>';
+    return '<div class="idc">' + id + ins + '</div>';
+  }
+  function characterCard(c, noCards) {
+    var v = c.vit, n = c.now, m = c.more || {};
+    var row = function (t, d) { return d ? '<dt>' + t + '</dt><dd>' + d + '</dd>' : ''; };
+    return '<div class="card"><h2>Your character: ' + esc(c.chart.first + ' ' + c.chart.last) + '</h2>' +
+      (noCards ? '' : '<p class="small">Your ID and insurance card. When the front desk asks for them, turn your screen so they can read the cards.</p>' + cardsHtml(c)) +
+      '<dl class="sum">' +
+      row('Date of birth', esc(c.chart.dob) + (m.age ? ' (age ' + m.age + ')' : '')) + row('Sex', esc(m.sex || '')) +
+      row('Phone and address today', esc(n.phone) + ' · ' + esc(n.addr)) +
+      row('If asked whether anything changed', '“' + esc(n.changeSay) + '”') +
+      row('Why you came in', '“' + esc(c.cc) + '” ' + esc(c.hpi || '')) +
+      row('What makes it better or worse', m.worse ? '“' + esc(m.worse) + '”' : '') + row('What it feels like', m.feels ? '“' + esc(m.feels) + '”' : '') +
+      row('Where it is', m.where ? '“' + esc(m.where) + '”' : '') + row('When it happens', m.when ? '“' + esc(m.when) + '”' : '') +
+      row('Pain, 0 to 10', esc(v.pain)) +
+      row('Allergies', '“' + esc(c.allergy) + '”') + row('Medicines', '“' + esc(c.meds) + '”') +
+      row('Past health problems', esc(m.pmh || '')) + row('Past surgeries', esc(m.psh || '')) + row('Family history', esc(m.fam || '')) + row('Smoking and alcohol', esc(m.soc || '')) +
+      '<dt>How to act</dt><dd>Stay in character. Only answer what you are asked. If a student forgets to ask something, do not tell them. Your screen shows each reading when they measure it.</dd></dl></div>';
   }
   function renderActor() {
     var el = $('actor'); if (!el) return;
@@ -973,7 +997,8 @@
       var feed = stage === 'roomed' ? '<p>Dr. Patel (your teacher) will come to talk with you.</p>' : !v.heldBy ? '<p>Wait. No student has taken your chart yet.</p>' :
         '<p>' + esc(v.heldNum) + ' has your chart. When they ask or measure something, tap it and give them the answer. Do not tap anything they did not do.</p>' +
         lines.map(function (l) { var on = heard.indexOf(l[0]) >= 0; return '<div class="ask"><button type="button" class="' + (on ? '' : 'quiet') + '" data-heard="' + l[0] + '"' + (on ? ' disabled' : '') + '>' + (on ? 'Done: ' : '') + esc(l[1].replace(/^Ask /, 'They asked ').replace(/^Take /, 'They took ').replace(/^Count /, 'They counted ').replace(/^Put on /, 'They put on ').replace(/^Measure /, 'They measured ').replace(/^Confirm /, 'They confirmed ').replace(/^Run /, 'They ran ')) + '</button>' + (on ? '<p class="say">Say: ' + l[2] + '</p>' : '') + '</div>'; }).join('');
-      el.innerHTML = '<div class="card"><h2>Where you are: ' + esc(stageLabel(stage)) + '</h2>' + feed + '</div>' + characterCard(c);
+      var show = stage === 'scheduled' ? '<p class="showme">When the front desk asks for your ID and insurance card, show them these on your screen.</p>' + cardsHtml(c) : '';
+      el.innerHTML = '<div class="card"><h2>Where you are: ' + esc(stageLabel(stage)) + '</h2>' + show + feed + '</div>' + characterCard(c, stage === 'scheduled');
       el.querySelectorAll('[data-heard]').forEach(function (b) { b.addEventListener('click', function () { var h = Object.assign({}, v.heard || {}); h[stage] = (h[stage] || []).concat([b.dataset.heard]); visitRef(v.id).update({ heard: h }).catch(function (e) { setMsg('Could not save: ' + errText(e), 1); }); }); });
       return;
     }
@@ -996,9 +1021,22 @@
     el.innerHTML = '<div class="card"><h2>Pick a patient to play</h2>' +
       (free.length ? '<h3>Made by your teacher</h3>' + free.map(function (x) { return '<div class="ask"><button type="button" class="quiet" data-take="' + x.id + '">' + esc(personaName(x)) + ': ' + esc(x.persona.cc || '') + '</button></div>'; }).join('') : '') +
       '<h3>Built-in patients</h3>' + L.CASES.map(function (cs) { return '<div class="ask"><button type="button" class="quiet" data-case="' + cs.id + '">' + esc(cs.chart.first + ' ' + cs.chart.last) + ': ' + esc(cs.cc) + '</button></div>'; }).join('') +
+      ((L.MORE || []).length ? '<details class="more"' + (st.moreOpen ? ' open' : '') + ' id="moreD"><summary><b>All ' + L.MORE.length + ' practice patients</b> from the simulator, by body system</summary><label for="moreQ">Search</label><input id="moreQ" placeholder="A word, like cough or knee" value="' + esc(st.moreQ || '') + '"><div id="moreL"></div></details>' : '') +
       '<h3>Or</h3><button type="button" id="own">Make up my own patient</button></div>';
     el.querySelectorAll('[data-take]').forEach(function (b) { b.addEventListener('click', function () { clinicRef().collection('personas').doc(b.dataset.take).update({ claimedBy: uid, claimedNum: st.me.num }).catch(function () { setMsg('Someone else picked that patient. Pick another.', 1); }); }); });
-    el.querySelectorAll('[data-case]').forEach(function (b) { b.addEventListener('click', function () { savePersona(fromCase(L.CASES.find(function (c) { return c.id === b.dataset.case; }))); }); });
+    var wireCases = function (root) { root.querySelectorAll('[data-case]').forEach(function (b) { b.addEventListener('click', function () { savePersona(fromCase(allCases().find(function (c) { return c.id === b.dataset.case; }))); }); }); };
+    wireCases(el);
+    if ($('moreD')) {
+      var drawMore = function () {
+        var q = low($('moreQ').value), groups = {};
+        L.MORE.filter(function (cs) { return !q || low(cs.cc + ' ' + cs.more.system + ' ' + cs.chart.first + ' ' + cs.chart.last).indexOf(q) >= 0; }).forEach(function (cs) { (groups[cs.more.system] = groups[cs.more.system] || []).push(cs); });
+        $('moreL').innerHTML = Object.keys(groups).sort().map(function (g) { return '<h4>' + esc(g) + '</h4>' + groups[g].map(function (cs) { return '<div class="ask"><button type="button" class="quiet" data-case="' + cs.id + '">' + esc(cs.chart.first + ' ' + cs.chart.last) + ', ' + cs.more.age + ': ' + esc(cs.cc) + '</button></div>'; }).join(''); }).join('') || '<p class="small">No patient matches that word.</p>';
+        wireCases($('moreL'));
+      };
+      $('moreD').addEventListener('toggle', function () { st.moreOpen = this.open; });
+      $('moreQ').addEventListener('input', function () { st.moreQ = this.value; drawMore(); });
+      drawMore();
+    }
     $('own').addEventListener('click', function () { st.editFrom = null; st.view = 'editor'; render(); });
   }
   function savePersona(persona) {
@@ -1015,7 +1053,7 @@
     var plans = Object.keys(L.PLANS), V = B('vit', {});
     app.innerHTML = '<div class="top"><h1>' + (st.teacher ? 'Create a patient character' : 'Make up your patient') + '</h1><div class="row"><button type="button" class="quiet" id="eBack">Cancel</button></div></div>' +
       '<p id="msg" class="msg" role="status"></p><p class="small">Fictional people only. Never use a real person\'s name or information.</p>' +
-      '<form id="ef" class="card"><label for="e_tpl">Start from a built-in patient (optional)</label><select id="e_tpl"><option value="">Blank</option>' + L.CASES.map(function (c) { return '<option value="' + c.id + '"' + (st.editFrom && st.editFrom.id === c.id ? ' selected' : '') + '>' + esc(c.chart.first + ' ' + c.chart.last + ': ' + c.cc) + '</option>'; }).join('') + '</select>' +
+      '<form id="ef" class="card"><label for="e_tpl">Start from a built-in patient (optional)</label><select id="e_tpl"><option value="">Blank</option>' + allCases().map(function (c) { return '<option value="' + c.id + '"' + (st.editFrom && st.editFrom.id === c.id ? ' selected' : '') + '>' + esc(c.chart.first + ' ' + c.chart.last + ': ' + c.cc) + '</option>'; }).join('') + '</select>' +
       '<h3>What the office has on file</h3><div class="grid">' + f('first', 'First name', B('chart.first')) + f('last', 'Last name', B('chart.last')) + f('dob', 'Date of birth (MM/DD/YYYY)', B('chart.dob')) + f('phone', 'Phone', B('chart.phone')) + f('addr', 'Address', B('chart.addr')) + sel('plan', 'Insurance plan', plans, B('chart.plan')) + f('member', 'Member ID', B('chart.member')) + '</div>' +
       '<h3>What changed (leave blank if nothing did)</h3><div class="grid">' + f('nphone', 'New phone', base && base.now.phone !== base.chart.phone ? base.now.phone : '') + f('naddr', 'New address', base && base.now.addr !== base.chart.addr ? base.now.addr : '') + sel('nplan', 'New insurance plan', plans, base && base.now.plan !== base.chart.plan ? base.now.plan : '') + f('nmember', 'New member ID', base && base.now.member !== base.chart.member ? base.now.member : '') + '</div>' +
       f('say', 'What the patient says when asked if anything changed', B('now.changeSay', 'No, nothing has changed.')) +
@@ -1027,7 +1065,7 @@
       '<fieldset><legend>In-office orders and their results</legend>' + Object.keys(L.ORDERS).map(function (k) { var o = L.ORDERS[k], on = (B('plan.orders', []) || []).indexOf(k) >= 0, r = (B('results', {}) || {})[k] || ''; return '<label class="ck"><input type="checkbox" id="eo_' + k + '"' + (on ? ' checked' : '') + '> ' + esc(o.name) + '</label>' + (o.kind === 'pick' ? '<select id="er_' + k + '"><option value="">Result</option>' + o.options.map(function (x) { return '<option' + (x === r ? ' selected' : '') + '>' + esc(x) + '</option>'; }).join('') + '</select>' : '<input id="er_' + k + '" placeholder="Result' + (o.unit ? ' (' + esc(o.unit) + ')' : '') + '" value="' + esc(r) + '">'); }).join('') + '</fieldset>' +
       '<button>Save patient</button></form>';
     $('eBack').addEventListener('click', function () { st.view = st.teacher ? 'board' : 'actor'; render(); });
-    $('e_tpl').addEventListener('change', function () { st.editFrom = L.CASES.find(function (c) { return c.id === $('e_tpl').value; }) || null; viewEditor(); });
+    $('e_tpl').addEventListener('change', function () { st.editFrom = allCases().find(function (c) { return c.id === $('e_tpl').value; }) || null; viewEditor(); });
     $('ef').addEventListener('submit', function (e) {
       e.preventDefault();
       var g = function (id) { return ($('e_' + id).value || '').trim(); }, vit = {};
@@ -1049,6 +1087,8 @@
   // ---------- go ----------
   setInterval(function () { if (st.view === 'board') renderBoard(); }, 30000);
   app.innerHTML = '<p class="msg">Connecting...</p>';
+  // The first practice patients load a moment later; show them once they arrive (unless the actor is typing a search).
+  if (L.moreReady) L.moreReady.then(function () { if (st.view === 'actor' && !(document.activeElement && document.activeElement.id === 'moreQ')) renderActor(); });
   connect().then(function () { st.view = 'start'; render(); }, function (e) {
     app.innerHTML = '<h1>Live clinic</h1><p class="msg bad">Could not connect to the live clinic server. ' + esc(e && e.message === 'blocked' ? 'The school network may be blocking it.' : (e && e.message) || '') + '</p><p>The rest of the simulator still works. <a href="../">Back to the Clinic Day Simulator</a> · <a href="../firebase/test.html">Run the connection test</a></p>';
   });
