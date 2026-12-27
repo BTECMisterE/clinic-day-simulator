@@ -104,7 +104,7 @@ function addCo(e){var say=function(t){return Promise.reject({say:t})},l=cur.coTe
   if(l.indexOf(e)>=0)return say(e+' already co-teaches this class.');
   if(l.length>=10)return say('A class can have up to 10 co-teachers.');
   if(cur.members.some(function(m){return m.email===e}))return say(e+' is a student in this class.');
-  return setCo(l.concat([e]))},function(){draw()},'cosay')}
+  return setCo(l.concat([e]))},function(){draw();var code=cur.id;TEACH.invite(e,code).then(function(m){var p=$('cosay');if(m&&p&&cur&&cur.id===code){p.className='small';p.textContent=e+' was added. '+m}})},'cosay')}
 function visitList(){return VIS.length?'<details id="vis"><summary><b>Patient visit scenarios</b>: pick one or more <span id="nvis" class="small"></span></summary><fieldset class="visits" aria-label="Patient visit scenarios">'+VIS.map(function(x,i){return'<label><input type="checkbox" name="visit" value="'+i+'"><b>'+esc(x.name)+'<span>'+esc(x.about)+'</span></b></label>'}).join('')+'</fieldset></details>':''}
 function cell(a,m){
  var r=ASSIGN.result(a,m.work);

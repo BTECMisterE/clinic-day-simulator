@@ -28,6 +28,17 @@ function rooms(admin) {
   });
 }
 
+// Asks the invite script (mail/invite.gs) to email someone just added: a teacher, or with a class code a co-teacher.
+// Resolves with a sentence to show, which is empty when the script is not set up. It never rejects.
+function invite(to, code) {
+  if (!window.INVITE_URL) return Promise.resolve('');
+  var failed = 'The invite email did not send, so let them know yourself.';
+  // A plain-text body keeps the browser from asking the script for permission first, which it cannot answer.
+  return ACCT.token().then(function (t) { return fetch(window.INVITE_URL, { method: 'POST', body: JSON.stringify({ token: t, to: to, code: code || '' }) }); })
+    .then(function (r) { return r.json(); })
+    .then(function (r) { return r.ok ? 'We emailed them an invite.' : r.error === 'already sent' ? 'They were emailed an invite within the last hour.' : failed; }, function () { return failed; });
+}
+
 // The box where the admin adds and removes teachers, drawn into el. It stays hidden for everyone else.
 var drawn = '';
 function panel(el) {
@@ -57,7 +68,7 @@ function panel(el) {
         if (!/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]+$/.test(e)) { say.textContent = 'Type a full email address.'; return; }
         list.get().then(function (q) {
           if (q.docs.some(function (x) { return x.id === e; })) { say.textContent = e + ' is already a teacher.'; return; }
-          return list.doc(e).set({ addedBy: ACCT.email(), at: Date.now() }).then(function () { input.value = ''; say.textContent = e + ' can now sign in as a teacher.'; return fill(); });
+          return list.doc(e).set({ addedBy: ACCT.email(), at: Date.now() }).then(function () { input.value = ''; say.textContent = e + ' can now sign in as a teacher.'; var done = say.textContent; invite(e).then(function (m) { if (m && say.textContent === done) say.textContent = done + ' ' + m; }); return fill(); });
         }).catch(offline);
       });
       ul.addEventListener('click', function (ev) {
@@ -70,5 +81,5 @@ function panel(el) {
     });
   }).catch(function () {});
 }
-window.TEACH = { link: link, rooms: rooms, panel: panel };
+window.TEACH = { link: link, rooms: rooms, panel: panel, invite: invite };
 })();
