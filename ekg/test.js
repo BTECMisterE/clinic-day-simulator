@@ -6,7 +6,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'ekg/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'ekg/'); return p; };
   const shot = async (p, n, full) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: !!full }); }, txt = p => p.locator('#app').innerText(), tap = (p, a, v) => p.click(`[data-a="${a}"]` + (v ? `[data-v="${v}"]` : ''));
   const xp = p => p.evaluate(() => { const d = CDG._load().p.s7; return d ? d.xp : 0; });
   const chest = async (p, v4) => { for (const k of ['V1', 'V2', 'V4', 'V3', 'V5', 'V6']) { await tap(p, 'chip', k); await tap(p, 'spot', k === 'V4' && v4 || k); } };
@@ -49,7 +49,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   })(), (async () => {
     const p = await open({ viewport: { width: 375, height: 740 }, colorScheme: 'dark', hasTouch: true }); await shot(p, 'phone-home'); const wide = async n => check('no sideways scroll on a phone: ' + n, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await wide('home'); await tap(p, 'play', 'place'); await shot(p, 'phone-place', true); await wide('placement'); await p.focus('.spot[data-v=V1]'); await p.keyboard.press('Enter'); check('spots work from the keyboard', /V1 is on/.test(await txt(p))); await tap(p, 'home'); await tap(p, 'play', 'rhythm'); await shot(p, 'phone-rhythm', true); await wide('rhythm'); await tap(p, 'home'); await tap(p, 'guide'); await wide('guide');
-    await p.goto(base); await p.click('a[href="ekg/"]'); await p.waitForSelector('.games'); check('the practice menu opens the lab', true);
+    await p.goto(base); await p.click('.mi[href="ekg/"]'); await p.waitForSelector('.games'); check('the practice menu opens the lab', true);
   })()]);
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -5,7 +5,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const b = await chromium.launch(), errs = []; let p;
-  const open = async () => { const c = await b.newContext({ viewport: { width: 1280, height: 900 } }); await c.route(/fonts\.g|gstatic/, r => r.abort()); p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:' + srv.address().port + '/'); };
+  const open = async () => { const c = await b.newContext({ viewport: { width: 1280, height: 900 } }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', e => errs.push(e.message)); await p.goto('http://localhost:' + srv.address().port + '/'); };
   const cur = () => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('clinicday1')); return { t: s.tasks[s.i], i: s.i, res: s.res, p: s.db.p }; }), txt = s => p.locator(s).first().innerText();
   const shot = async (n, sel) => { if (SHOTS) await p.locator(sel).first().screenshot({ path: path.join(SHOTS, n + '.png') }); };
   const goTo = async k => { for (let i = 0; i < 6 && (await cur()).t.k !== k; i++) { await p.click('#fin'); await p.click('#nx'); } return (await cur()).t; };

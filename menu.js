@@ -1,11 +1,12 @@
-// The practice menu on the start page. To add a module, add one line to the group it fits.
+// The practice menu: the start page and the Main Menu drop-down on every page (nav.js) both show it.
+// Each group is a section that opens when it is tapped. text: what is inside. To add a module, add one line to the group it fits.
 //   set:  a shift type built into index.html (a value of the hidden Work list). Opens the sign-in form.
 //   href: a module with its own page, such as 'phlebotomy/'. Opens that page.
 //   name, text: what students see. ch: the textbook chapter, or leave it out. icon: a key in ICONS.
 //   amca: the AMCA category id (or ids) it practices, from progress.js. The daily study plan (plan.js) uses it.
 // List a module here only once its page is ready, so students never tap a dead link.
 window.MENU = [
-  { group: 'Clinical skills', items: [
+  { group: 'Clinical skills', text: 'Vital signs, blood draws, EKG, lab tests, medicines and more', icon: 'heart', items: [
     { set: 'vital', amca: '3.04', name: 'Vital signs', text: 'Take and chart 5 vital signs.', ch: 'Ch. 13', icon: 'heart' },
     { set: 'bp', amca: '3.04', name: 'Blood pressure', text: 'Pump, listen and read 5 arms.', ch: 'Ch. 13', icon: 'gauge' },
     { set: 'room', amca: '3.04', name: 'Rooming practice', text: 'Room 4 patients in a row: interview, vital signs, charting and codes. 72 cases.', ch: 'Ch. 13', icon: 'person' },
@@ -17,19 +18,19 @@ window.MENU = [
     { set: 'pick', amca: ['3.01', '3.05', '4.05'], name: 'Skills lab', text: 'Choose 1 to 8 of 97 hands-on skills, from vital signs to wound care, medicines and emergencies.', icon: 'list' },
     { href: 'education/', name: 'Patient education', text: 'Teach home care, diets, referrals and self-exams, and check understanding.', icon: 'talk', did: 'Patient education: ', amca: '4.03' }
   ] },
-  { group: 'Front desk and charting', items: [
+  { group: 'Front desk and charting', text: 'Phones, check-in, charts, insurance and office work', icon: 'phone', items: [
     { set: 'all', amca: ['4.01', '4.02'], name: 'Front desk shift', text: '6 tasks: phones, check-in, scheduling and checkout.', icon: 'phone' },
     { set: 'free', name: 'Free charting', text: 'Open any made-up chart and practice. No tasks.', icon: 'chart' },
     { href: 'insurance/', amca: '4.04', name: 'Insurance and billing', text: 'Code visits, get prior approval, fix claims and work out who pays what.', ch: 'Ch. 9 and 10', icon: 'card' },
     { href: 'office/', amca: ['4.02', '4.05'], name: 'Office skills', text: 'File charts, prepare a deposit, balance petty cash, order supplies, write reports and handle office safety.', ch: 'Ch. 2, 6 to 8, 10 and 11', icon: 'folder', did: 'Office skills: ' }
   ] },
-  { group: 'Whole visits', items: [
+  { group: 'Whole visits', text: 'Follow a patient from check-in to checkout, or work a full day', icon: 'person', items: [
     { href: 'scenarios/', name: 'Patient visits and supply room', text: '18 visits from the front desk to checkout. Take the supplies you need from 12 cabinets.', icon: 'cabinet', did: 'Scenarios: ', amca: ['3.05', '4.05', '3.04'] },
     { set: 'visit', name: 'One patient visit', text: 'Check-in, rooming, a skill, checkout and a few chapter questions.', icon: 'person' },
     { set: 'oops', name: 'When things go wrong', text: 'Three tasks with surprises: a phone call, a walk-in emergency and a blood draw that goes wrong.', icon: 'alert' },
     { set: 'day', name: 'Full clinic day', text: 'Front desk, exam room and chapter questions.', icon: 'clock' }
   ] },
-  { group: 'Study', items: [
+  { group: 'Study', text: 'Chapter questions, flashcards and practice exams', icon: 'cap', items: [
     { set: 'chap', name: 'Chapter questions', text: 'Questions from every chapter you have been taught.', icon: 'book' },
     { href: 'study/', name: 'CMAC study', text: '582 questions by exam topic or book chapter, flashcards and timed practice exams.', icon: 'cap' }
   ] }

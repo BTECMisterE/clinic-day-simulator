@@ -8,7 +8,7 @@ const find = d => fs.readdirSync(path.join(ROOT, d), { withFileTypes: true }).fl
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch();
   const open = async (f, w = 1180) => {
-    const c = await b.newContext({ viewport: { width: w, height: 800 } }); await c.route(/fonts\.g|gstatic|docs\.google/, r => r.abort());
+    const c = await b.newContext({ viewport: { width: w, height: 800 } }); await c.route(/fonts\.g|gstatic|docs\.google/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all'));
     await c.addInitScript(() => { if (!localStorage.getItem('clinicday1_user')) localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' })); window.open = u => { window.sent = u; return null; }; });
     const p = await c.newPage(); p.setDefaultTimeout(9000); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); await p.goto(base + f); return p;
   };

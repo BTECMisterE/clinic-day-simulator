@@ -61,10 +61,11 @@ function tapPic(p) {
 // ---- start screen ----
 function home() {
   stopAll(); G = null; var d = load(), p = mine(d), n = ACCT.id();
-  var tile = function (k) { var g = meta(k), b = p[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + (g.len || 'One patient, start to chart') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">' + (D.STATIONS[k] ? 'Start ' + g.n.toLowerCase() : 'Start practice') + '</button></section>'; };
+  var tile = function (k) { var g = meta(k), b = p[k]; return '<section class="game">' + art(k) + '<h3>' + g.n + '</h3><p>' + g.d + '</p><p class="best">' + (g.len || 'One patient, start to chart') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">' + (D.STATIONS[k] ? 'Start ' + g.n.toLowerCase() : 'Start practice') + '</button></section>'; };
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Specimen testing lab</h1><p>Run the waived tests a medical assistant runs: check the patient, check the kit, collect, time it, read it and report it.</p></div>' +
     '<div data-acct></div><div class="row"><label><input type="checkbox" id="ut"' + (d.untimed ? ' checked' : '') + '> No clocks</label>' + (n ? '<span class="small">Your first finished round of each activity each day earns XP.</span>' : '') + '</div>' +
-    '<h2>Test stations</h2><div class="games">' + Object.keys(D.STATIONS).map(tile).join('') + '</div><h2>Quick practice</h2><div class="games">' + Object.keys(QUIZ).map(tile).join('') + '</div>' +
+    '<div class="folds">' + NAV.fold('specimens', 'stations', 'Test stations', 'Run one test from start to chart', '<div class="games">' + Object.keys(D.STATIONS).map(tile).join('') + '</div>') +
+    NAV.fold('specimens', 'quick', 'Quick practice', 'Read results, collect and label', '<div class="games">' + Object.keys(QUIZ).map(tile).join('') + '</div>') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the lab guide</button></div>' +
     '<p class="small">Kits differ. Follow the insert that comes with the kit and your office policy. Practice here does not replace supervised testing. Every patient is made up. Blood draws are in the <a href="../phlebotomy/">Phlebotomy lab</a>.</p>';
   ACCT.paint(); hud();

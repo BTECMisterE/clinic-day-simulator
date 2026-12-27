@@ -41,7 +41,7 @@ input,select,textarea{font:16px/1.3 Archivo,Arial,sans-serif;min-height:44px;pad
 #skp{border:0;padding:0;margin:0}#skp legend{font-weight:600;font-size:14px}#skp>label{display:block;margin:10px 0 4px}#skp section h3{margin:12px 0 2px;font-size:15px}#skp [hidden]{display:none}#skp #skq{width:100%;height:auto;min-height:44px;margin:0 0 4px}#skp div{max-height:420px;overflow-y:auto;background:var(--bg);border:2px solid var(--line);border-radius:6px;padding:8px 12px}#skp div label{display:flex;gap:10px;align-items:center;min-height:38px;font-weight:400;font-size:16px}#skp input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:none;margin:0}
 .start{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px}@media(max-width:760px){.start{grid-template-columns:minmax(0,1fr)}}.start p,.start ul{margin-top:14px}.start ul{padding-left:22px}.start li{margin-bottom:7px}
 .hero{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center;margin-bottom:22px}.hero p,.hero button{margin-top:10px}.hero #sceneA{height:200px;border-radius:10px}@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}.hero #sceneA{display:none}}#vStart #rs{margin-bottom:22px}#mback{margin-bottom:18px}#skm:not(:empty){display:grid;gap:8px;margin:6px 0}
-#menu{display:grid;gap:24px}#menu ul{list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
+#menu{display:grid;gap:12px;align-content:start}#menu ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
 .mi{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 14px;align-items:center;width:100%;height:100%;padding:14px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-align:left;text-decoration:none;font-weight:400;line-height:1.35}.mi:hover{border-color:var(--red);background:var(--soft)}
 .mi svg{width:44px;height:44px;padding:9px;border-radius:10px;background:var(--red);fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.mi b{font-size:18px}.mi small{font-size:13px;font-weight:600;margin-left:8px}.mi i{font-style:normal;font-size:15px;display:block}
 form.sign{background:var(--soft);padding:24px;border-radius:8px;display:grid;gap:8px;align-content:start}form.sign select,form.sign input{margin-bottom:8px}
@@ -118,6 +118,7 @@ ol.ord .ob button{padding:2px 8px;min-width:0;font-size:15px;line-height:1.3}
 <script src="plan.js"></script>
 <script src="tracker.js"></script>
 <script src="menu.js"></script>
+<script src="nav.js"></script>
 <script src="vitals.js"></script>
 <script src="people.js"></script>
 <script src="events.js"></script>
@@ -669,13 +670,13 @@ $('skq').addEventListener('input',()=>{const w=$('skq').value.toLowerCase().trim
 $('skq').addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault()});$('skp').addEventListener('change',skCount);skCount();$('set').addEventListener('change',()=>{$('skp').hidden=$('set').value!=='pick';$('skipc').hidden=!['visit','chap','day'].includes($('set').value)});
 // Practice menu: the list of activities is in menu.js.
 const MI=window.MENU.flatMap(g=>g.items),setName=k=>(MI.find(x=>x.set===k)||{name:'shift'}).name;
-$('menu').innerHTML=window.MENU.map(g=>`<section><h2>${esc(g.group)}</h2><ul>${g.items.map(x=>{const t=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${window.MENU_ICONS[x.icon]||window.MENU_ICONS.list}"/></svg><span><b>${esc(x.name)}</b>${x.ch?`<small>${esc(x.ch)}</small>`:''}<i>${esc(x.text)}</i></span>`;return `<li>${x.href?`<a class="mi" href="${esc(x.href)}">${t}</a>`:`<button type="button" class="mi" data-set="${esc(x.set)}">${t}</button>`}</li>`}).join('')}</ul></section>`).join('');
+$('menu').innerHTML=window.MENU.map(g=>NAV.fold('menu',g.group,g.group,g.text,`<ul>${g.items.map(x=>{const t=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${window.MENU_ICONS[x.icon]||window.MENU_ICONS.list}"/></svg><span><b>${esc(x.name)}</b>${x.ch?`<small>${esc(x.ch)}</small>`:''}<i>${esc(x.text)}</i></span>`;return `<li>${x.href?`<a class="mi" href="${esc(x.href)}">${t}</a>`:`<button type="button" class="mi" data-set="${esc(x.set)}">${t}</button>`}</li>`}).join('')}</ul>`,window.MENU_ICONS[g.icon])).join('');
 function menu(k){const x=k&&MI.find(y=>y.set===k);$('pickd').hidden=!x;$('menu').hidden=$('hero').hidden=!!x;TRACK.paint(!!x);window.ASSIGN&&!x&&ASSIGN.paint();$('skm').textContent='';if(x){$('rs').hidden=true;$('set').value=k;$('set').dispatchEvent(new Event('change'));$('pickh').textContent=x.name;$('pickt').textContent=x.text;$('pickh').focus({preventScroll:true});$('pickd').scrollIntoView({block:'start'})}else{if(RS&&RS.n!==pid()){park(RS);RS=null}if(!RS)try{const q=JSON.parse(localStorage.getItem(PK(pid())));if(ok(q))RS=q}catch(_){}$('rs').hidden=!RS;if(RS)$('rsn').textContent=setName(RS.set)}}
 function who(){$('who').textContent=ACCT.id()?'Playing as '+ACCT.name()+'. Your teacher sees what you finish.':'You are not signed in. You can practice, but you earn no XP and your teacher will not see this shift. To save it, go back to the Main Menu and sign in with Google.'}
 // Signing in or out: a shift in progress stays with the student who started it.
 ACCT.onChange(()=>{who();if(S&&!S.demo&&S.n!==pid()){if(S.n==='guest'){S.n=pid();try{sessionStorage.setItem(OPENK,S.n)}catch(e){}save();track();bar()}else{stopT();save();park(S);S=null;view('vStart');scrollTo(0,0)}}else if(!S&&!$('vStart').hidden&&$('pickd').hidden)menu();else bar()});who();
 $('menu').addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(b)menu(b.dataset.set)});
-$('mback').addEventListener('click',()=>{const k=$('set').value;menu();$('menu').querySelector(`[data-set="${k}"]`).focus()});
+$('mback').addEventListener('click',()=>{const k=$('set').value;menu();NAV.reveal($('menu').querySelector(`[data-set="${k}"]`)).focus()});
 $('skipc').insertAdjacentHTML('beforeend','<div>'+CQ.map((c,i)=>`<label><input type="checkbox" value="${i}"${[7,8,9,10,11].includes(c[0])?' checked':''}>Ch. ${esc(String(c[0]))}: ${esc(c[1])}</label>`).join('')+'</div>');
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.ui.tab=b.dataset.t;msg('');pane();save()});
 $('asks').addEventListener('click',e=>{const c=e.target.closest('[data-q]');if(c){if(T().ans>=0)return;T().ans=+c.dataset.q;talk();save();const f=$('asks').querySelector('.fb');f.focus({preventScroll:true});f.scrollIntoView({block:'nearest'});return}const w=e.target.closest('[data-w]');if(w){const t=T();PP.act(w.dataset.w,t,P(t.pid));art('sceneB',t.look,'patient',t.mood);talk();save();const f=$('asks').querySelector('.fb')||$('asks').querySelector('button');if(f)f.focus({preventScroll:true});$('log').lastElementChild.scrollIntoView({block:'nearest'});evDue(t);return}
@@ -736,7 +737,7 @@ let last=Date.now();setInterval(()=>{const now=Date.now();if(S&&!S.end){S.t+=Mat
 art('sceneA',[1,0,0,1],'patient',0);view('vStart');
 const start=d=>{let s=d&&d.S;if(s){go(s);return}try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}if(!s)return;if(!ok(s)){try{localStorage.removeItem(KEY)}catch(_){}view('vStart');return}if(typeof s.n!=='string'){park(s);return}if(wasOpen===s.n&&s.n===pid()){go(s);return}RS=s;view('vStart')};
 $('rsy').addEventListener('click',()=>{const s=RS;resume(s.n,s)});
-$('rsno').addEventListener('click',()=>{if(RS)park(RS);RS=null;$('rs').hidden=true;$('menu').querySelector('.mi').focus()});
+$('rsno').addEventListener('click',()=>{if(RS)park(RS);RS=null;$('rs').hidden=true;$('menu').querySelector('summary').focus()});
 $('out').addEventListener('click',()=>{if(!S||S.demo)return;stopT();save();park(S);S=null;view('vStart');scrollTo(0,0)});
 // Links from the progress page, such as ./#go=vital, open that activity.
 const goTo=()=>{const k=(location.hash.match(/^#go=(\w+)$/)||[])[1];if(k&&!S&&MI.some(x=>x.set===k)){history.replaceState(null,'',location.pathname+location.search);menu(k)}};addEventListener('hashchange',goTo);

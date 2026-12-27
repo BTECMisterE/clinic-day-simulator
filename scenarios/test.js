@@ -6,7 +6,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'scenarios/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'scenarios/'); return p; };
   const shot = async (p, n, full) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png'), fullPage: !!full }); }, txt = p => p.locator('#app').innerText();
   const tap = (p, a, v) => p.click(`[data-a="${a}"]` + (v === undefined ? '' : `[data-v="${v}"]`));
   const xp = p => p.evaluate(() => { const d = CDG._load().p.s7; return d ? d.xp : 0; });
@@ -63,6 +63,6 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   const m = await open({ viewport: { width: 375, height: 740 }, colorScheme: 'dark', hasTouch: true }), wide = async n => check('no sideways scroll on a phone: ' + n, await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await wide('home'); await tap(m, 'guide'); await wide('guide'); await tap(m, 'home'); await tap(m, 'play', 'physical'); await shot(m, 'phone-choice', true); for (let i = 0; i < 2; i++) { await play(m, ph.steps[i]); await tap(m, 'next'); }
   await shot(m, 'phone-wall', true); await wide('cabinets'); await tap(m, 'cab', 'lab'); await shot(m, 'phone-shelf', true); await wide('shelf'); await play(m, ph.steps[2], true); await shot(m, 'phone-feedback', true); await wide('feedback'); await tap(m, 'next'); await wide('order'); await play(m, ph.steps[3]); await tap(m, 'next'); await wide('values');
-  await m.goto(base); await m.click('a[href="scenarios/"]'); await m.waitForSelector('.games'); check('the Main Menu opens the page', true);
+  await m.goto(base); await m.click('.mi[href="scenarios/"]'); await m.waitForSelector('.games'); check('the Main Menu opens the page', true);
   check('no page errors', !errs.length, errs.join('; ')); await b.close(); srv.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

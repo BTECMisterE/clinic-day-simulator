@@ -5,7 +5,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (url = '', o = {}, signed = true) => { const c = await b.newContext({ viewport: { width: 1280, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (signed) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + url); return p; };
+  const open = async (url = '', o = {}, signed = true) => { const c = await b.newContext({ viewport: { width: 1280, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (signed) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + url); return p; };
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png') }); };
   let p = await open();
   // The plan itself, with made-up work.
@@ -34,7 +34,7 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
   // With no server here, hand the side bar its saved work directly.
   const stub = q => q.addInitScript(() => { let a; Object.defineProperty(window, 'ACCT', { configurable: true, get: () => a, set: v => { v.ready = Promise.resolve(true); v.email = () => 'ana@example.com'; v.recent = () => Promise.resolve([]); a = v; } }); });
   for (const [n, o] of [['computer', {}], ['phone', { viewport: { width: 390, height: 844 }, isMobile: true }], ['dark', { colorScheme: 'dark' }]]) {
-    const c = await b.newContext({ viewport: { width: 1280, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' })));
+    const c = await b.newContext({ viewport: { width: 1280, height: 900 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' })));
     const q = await c.newPage(); q.on('pageerror', e => errs.push(e.message)); await stub(q); await q.goto(base); await q.waitForSelector('.plan li'); await shot(q, 'plan-' + n);
     check(n + ': three items in the side bar, nothing spills sideways', await q.locator('#track .plan li').count() === 3 && await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     if (n === 'computer') {

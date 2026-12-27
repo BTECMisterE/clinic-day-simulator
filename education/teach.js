@@ -21,8 +21,8 @@ function home() {
   G = null; var p = mine(load()), n = ACCT.id();
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Patient education practice</h1><p>Teach what the provider ordered, check that the patient understood and know what to pass on.</p></div>' +
     '<div data-acct></div>' + (n ? '<p class="small">Your first finished round of each topic each day earns XP.</p>' : '') +
-    '<div class="games">' + Object.keys(D).map(function (k) { var g = D[k], b = p.best[k], c = g.cases.length;
-      return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + (c > 1 ? c + ' patients, one each round' : c + ' review, ' + g.cases[0].steps.length + ' choices') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'; }).join('') + '</div>' +
+    '<div class="games folds">' + Object.keys(D).map(function (k) { var g = D[k], b = p.best[k], c = g.cases.length;
+      return NAV.fold('education', k, g.n, (c > 1 ? c + ' patients, one each round' : c + ' review, ' + g.cases[0].steps.length + ' choices') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : ''), '<section class="game">' + art(k) + '<p>' + g.d + '</p><button type="button" data-a="play" data-v="' + k + '">Start ' + g.n.toLowerCase() + '</button></section>'); }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">How to teach a patient</button></div>' +
     '<p class="small">Every patient and order is made up. At work, teach only what your provider ordered, using your office’s approved materials.</p>';
   ACCT.paint(); hud();

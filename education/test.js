@@ -6,7 +6,7 @@ let fails = 0; const check = (n, ok, x) => { console.log((ok ? 'PASS ' : 'FAIL '
 const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURIComponent(q.url.split('?')[0])); if (p.endsWith('/')) p += 'index.html'; fs.readFile(p, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'text/html' }); r.end(b); }); });
 (async () => {
   await new Promise(r => srv.listen(0, r)); const base = 'http://localhost:' + srv.address().port + '/', b = await chromium.launch(), errs = [];
-  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'education/'); return p; };
+  const open = async (o = {}, as) => { const c = await b.newContext({ viewport: { width: 1180, height: 860 }, ...o }); await c.route(/fonts\.g|gstatic/, r => r.abort()); await c.addInitScript(() => sessionStorage.setItem('clinicday1_open', 'all')); if (as) await c.addInitScript(() => localStorage.setItem('clinicday1_user', JSON.stringify({ uid: 's7', name: 'Ana Diaz' }))); const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', e => errs.push(e.message)); await p.goto(base + 'education/'); return p; };
   const shot = async (p, n) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, n + '.png') }); }, txt = p => p.locator('#app').innerText();
   // Plays one round. Answers with the best choice, or with a wrong one. Returns the case id.
   const play = async (p, k, wrong, snap) => {
@@ -34,7 +34,7 @@ const srv = http.createServer((q, r) => { let p = path.join(ROOT, decodeURICompo
   const work = await p.evaluate(() => Object.values(JSON.parse(localStorage.getItem('clinicday1_out')).s7));
   check('saved progress counts toward care coordination (4.03)', work.length > 0 && work.every(w => w.what.startsWith('Patient education: ') && w.groups[0].a['4.03'][1] === w.groups[0].n), JSON.stringify(work[0]));
   await p.click('[data-a=home]'); await p.click('[data-a=guide]'); check('the how-to-teach guide opens', /Teach-back/.test(await txt(p))); await shot(p, 'edu-guide');
-  await p.goto(base); await p.click('a[href="education/"]'); await p.waitForSelector('.games'); check('the practice menu opens the module', true);
+  await p.goto(base); await p.click('.mi[href="education/"]'); await p.waitForSelector('.games'); check('the practice menu opens the module', true);
   const g = await open(); await play(g, 'diet'); check('a guest can practice and nothing is saved', !await g.evaluate(() => localStorage.getItem('clinicday1_out')));
   const d = await open({ viewport: { width: 360, height: 760 }, colorScheme: 'dark', hasTouch: true }), fits = async n => { check('no sideways scroll on a phone: ' + n, await d.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot(d, 'edu-phone-' + n); };
   await fits('home'); await d.click('[data-a=play][data-v=refer]'); await d.click('[data-a=pick][data-v="1"]'); await fits('choice');

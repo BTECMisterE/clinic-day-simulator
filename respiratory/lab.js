@@ -76,10 +76,11 @@ function tapPic(p) {
 // ---- start screen ----
 function home() {
   stopAll(); G = null; var d = load(), p = mine(d), n = ACCT.id();
-  var tile = function (k) { var g = meta(k), b = p[k]; return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + (g.len || 'One patient, start to chart') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">' + (D.STATIONS[k] ? 'Start ' + g.n.toLowerCase() : 'Start practice') + '</button></section>'; };
+  var tile = function (k) { var g = meta(k), b = p[k]; return '<section class="game">' + art(k) + '<h3>' + g.n + '</h3><p>' + g.d + '</p><p class="best">' + (g.len || 'One patient, start to chart') + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">' + (D.STATIONS[k] ? 'Start ' + g.n.toLowerCase() : 'Start practice') + '</button></section>'; };
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Respiratory lab</h1><p>Coach the breath, read the number and know when to get the provider: peak flow, spirometry, pulse oximetry, nebulizers and inhalers.</p></div>' +
     '<div data-acct></div><div class="row"><label><input type="checkbox" id="ut"' + (d.untimed ? ' checked' : '') + '> No clocks</label>' + (n ? '<span class="small">Your first finished round of each activity each day earns XP.</span>' : '') + '</div>' +
-    '<h2>Stations</h2><div class="games">' + Object.keys(D.STATIONS).map(tile).join('') + '</div><h2>Quick practice</h2><div class="games">' + Object.keys(QUIZ).map(tile).join('') + '</div>' +
+    '<div class="folds">' + NAV.fold('respiratory', 'stations', 'Stations', 'Coach one patient from start to chart', '<div class="games">' + Object.keys(D.STATIONS).map(tile).join('') + '</div>') +
+    NAV.fold('respiratory', 'quick', 'Quick practice', 'Short question sets', '<div class="games">' + Object.keys(QUIZ).map(tile).join('') + '</div>') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the lab guide</button></div>' +
     '<p class="small">Devices differ. Follow the maker\'s directions and your office policy. Practice here does not replace supervised training. Every patient and order is made up. State law decides which medicines a medical assistant may give. In Connecticut it is mainly vaccines, so breathing medicines here are practice for the CMAC. Ask your teacher.</p>';
   ACCT.paint(); hud();

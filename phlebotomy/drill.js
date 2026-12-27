@@ -50,8 +50,8 @@ function home() {
   app.innerHTML = '<div><h1 tabindex="-1" data-f>Phlebotomy lab</h1><p>Drill tube colors, the order of draw and needle technique before you practice on a training arm.</p></div>' +
     '<div data-acct></div><div class="setup"><label><input type="checkbox" id="ut"' + (d.untimed ? ' checked' : '') + '> No clocks</label>' +
     (n ? '<span class="small">Your first finished round of each game each day earns XP.</span>' : '') + '</div>' +
-    '<div class="games">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k];
-      return '<section class="game">' + art(k) + '<h2>' + g.n + '</h2><p>' + g.d + '</p><p class="best">' + g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : '') + '</p><button type="button" data-a="play" data-v="' + k + '">Play ' + g.n.replace('?', '') + '</button></section>'; }).join('') + '</div>' +
+    '<div class="games folds">' + Object.keys(GAMES).map(function (k) { var g = GAMES[k], b = p.best[k];
+      return NAV.fold('phlebotomy', k, g.n, g.len + (b ? '. Your best: ' + b[0] + ' of ' + b[1] : ''), '<section class="game">' + art(k) + '<p>' + g.d + '</p><button type="button" data-a="play" data-v="' + k + '">Play ' + g.n.replace('?', '') + '</button></section>'); }).join('') + '</div>' +
     '<div><button type="button" class="quiet" data-a="guide">Open the tube guide</button></div>' +
     '<p class="small">Labs differ. If your lab\'s chart says something else, follow the lab. Practice here does not replace supervised draws. Every patient is made up.</p>';
   ACCT.paint(); hud();
