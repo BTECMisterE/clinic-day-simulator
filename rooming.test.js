@@ -47,6 +47,17 @@ const srv = http.createServer((q, r) => { let p = path.join(__dirname, decodeURI
       return [...CHECK.room(t).filter(s => /^(Put the patient|Charted the reason|Charted pain|Coded)/.test(s[1])).map(s => !!s[3]()), ...fieldRows(t).filter(f => q.res[f.k] !== undefined).map(f => f.st === 'ok')]; });
     check(id + ': wrong answers do not count', bad.length === 11 && !bad.some(Boolean), JSON.stringify(bad));
   }
+  // Rooming practice: four patients, four cases, nothing shared between them.
+  const four = await run(() => { const keep = S, out = new Set(); for (let sd = 0; sd < 1500; sd++) { S = build('1', 'learn', 'room', [], sd); const L = S.tasks, names = L.map(t => nm(P(t.pid)));
+      if (L.length !== 4 || L.some(t => t.k !== 'room')) out.add('tasks'); if (new Set(L.map(t => t.cs)).size < 4) out.add('same case twice'); if (new Set(names).size < 4) out.add('same name twice'); if (new Set(L.flatMap(t => [t.pid, t.tw])).size < 8) out.add('shared chart');
+      L.forEach(t => { const x = CASES[t.cs], q = P(t.pid), w = P(t.tw), a = 2026 - q.dob.split('/')[2], [lo, hi] = RECORDS.room(t.cs).age; if (a < lo || a > hi) out.add('age ' + t.cs); if ((x.fem || x.male) && RECORDS.FEM.includes(q.first) !== !!x.fem) out.add('sex ' + t.cs);
+        if (nm(w) !== nm(q) || w.dob === q.dob) out.add('second chart'); rec(q); if (S.db.rk[q.id].k !== RECORDS.room(t.cs).id) out.add('history ' + t.cs); if (CHECK.room(t).some(s => /in-basket/.test(s[1]))) out.add('in basket'); }); }
+    S = keep; return [...out]; });
+  check('rooming practice: 4 different patients, cases and charts', !four.length, four.join(', '));
+  const c2 = await b.newContext({ viewport: { width: 1280, height: 1000 } }); await c2.route(/fonts\.g|gstatic/, r => r.abort()); const q = await c2.newPage(); q.setDefaultTimeout(6000); q.on('pageerror', e => errs.push(e.message)); await q.goto(base); await q.click('[data-set=room]'); if (SHOTS) await q.screenshot({ path: path.join(SHOTS, 'room-start.png') }); await q.click('#f button:text("Start")');
+  const seen = []; for (let i = 0; i < 4; i++) { seen.push(await q.innerText('#tt')); if (!i && SHOTS) await q.screenshot({ path: path.join(SHOTS, 'room-1.png') }); await q.click('#fin'); if (!await q.isVisible('#vRev')) await q.click('#fin'); await q.click('#nx'); }
+  check('rooming practice: the button plays all 4 and then ends', seen.every((s, i) => s.includes((i + 1) + ' of 4')) && await q.isVisible('#vEnd'), seen.join(', '));
+  await c2.clearCookies(); await q.evaluate(() => localStorage.clear()); await q.goto(base); await q.setViewportSize({ width: 360, height: 760 }); check('rooming practice: the start page fits a phone', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); if (SHOTS) await q.locator('[data-set=room]').screenshot({ path: path.join(SHOTS, 'room-card.png') });
   // One of the first 12 still works the same way.
   await run(() => { let sd = 0; do S = build('guest', 'learn', 'visit', [], sd++); while (S.tasks.find(x => x.k === 'room').cs !== 5); S.i = S.tasks.findIndex(x => x.k === 'room'); show(); });
   check('the first 12 cases keep their own code list', await run(() => dxList(T()) === CODE_OPTS.dx && /pick.*stirrups|Best here: Lithotomy/.test(CHECK.room(T())[2][2])));
